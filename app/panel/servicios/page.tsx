@@ -1,87 +1,78 @@
 "use client"
 
-import { cn } from "@/lib/utils"
-
-import { useState, useEffect } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type { ElementType } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Plus, Search, Clock, Grid3x3, List } from "lucide-react"
 import { Input } from "@/components/ui/input"
-import { ServiceDialog } from "@/components/services/service-dialog"
+import { Card } from "@/components/ui/card"
+import { ServiceDialog, type ServiceFormValues } from "@/components/services/service-dialog"
 import { ServiceTable } from "@/components/services/service-table"
 import { ServiceCards } from "@/components/services/service-cards"
-import { Card } from "@/components/ui/card"
-import type { Service } from "@/types/service"
+import { useToast } from "@/components/ui/use-toast"
+import {
+  fetchServices,
+  fetchCategories,
+  fetchSlas,
+  fetchSubcategories,
+  createServiceRecord,
+  updateServiceRecord,
+  deleteServiceRecord,
+  type ServiceRecordPayload,
+} from "@/lib/api/catalog"
+import type { ApiService } from "@/types/api"
+import type { Service, ServicePriority, ServiceStatus } from "@/types/service"
+import { cn } from "@/lib/utils"
 
-// Mock data
-const mockServices: Service[] = [
-  {
-    id: "1",
-    name: "Soporte Técnico 24/7",
-    description:
-      "Servicio de soporte técnico disponible las 24 horas del día para resolver cualquier inconveniente técnico",
-    category: "Tecnología",
-    priority: "alta",
-    status: "activo",
-    sla: "Respuesta en 2 horas",
-    createdAt: new Date("2025-10-20"),
-  },
-  {
-    id: "2",
-    name: "Consultoría Empresarial",
-    description:
-      "Servicios de consultoría integral para optimizar procesos empresariales y mejorar la eficiencia operativa",
-    category: "Consultoría",
-    priority: "media",
-    status: "activo",
-    sla: "Respuesta en 24 horas",
-    createdAt: new Date("2025-10-18"),
-  },
-  {
-    id: "3",
-    name: "Desarrollo de Software",
-    description:
-      "Desarrollo personalizado de soluciones de software a medida según las necesidades específicas del cliente",
-    category: "Tecnología",
-    priority: "alta",
-    status: "inactivo",
-    sla: "Respuesta en 4 horas",
-    createdAt: new Date("2025-10-15"),
-  },
-]
+type Option = { id: number; name: string }
+
+const VIEW_TOGGLE_BREAKPOINT = 1280
+const STATUS_FILTERS: Array<"all" | ServiceStatus> = ["all", "Publicado", "Borrador", "Inactivo"]
 
 export default function ServicesPage() {
+  const { toast } = useToast()
+
   const [services, setServices] = useState<Service[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [selectedService, setSelectedService] = useState<Service | null>(null)
   const [filterCategory, setFilterCategory] = useState<string>("all")
-  const [filterStatus, setFilterStatus] = useState<string>("all")
+  const [filterStatus, setFilterStatus] = useState<"all" | ServiceStatus>("all")
   const [isLoading, setIsLoading] = useState(true)
-  const [viewMode, setViewMode] = useState<"table" | "cards">("table")
   const [isCompactView, setIsCompactView] = useState(false)
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table")
+  const [categories, setCategories] = useState<Option[]>([])
+  const [slas, setSlas] = useState<Option[]>([])
+  const subcategoriesCache = useRef<Record<number, Option[]>>({})
 
-  const VIEW_TOGGLE_BREAKPOINT = 1280
+  const loadInitialData = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const [servicesResponse, categoriesResponse, slasResponse] = await Promise.all([
+        fetchServices({ per_page: 200 }),
+        fetchCategories({ per_page: 200 }),
+        fetchSlas({ per_page: 200 }),
+      ])
 
-  useEffect(() => {
-    const loadServices = () => {
-      try {
-        const stored = localStorage.getItem("services")
-        if (stored) {
-          const parsedServices = JSON.parse(stored)
-          setServices(parsedServices.map((s: any) => ({ ...s, createdAt: new Date(s.createdAt) })))
-        } else {
-          setServices(mockServices)
-          localStorage.setItem("services", JSON.stringify(mockServices))
-        }
-      } catch (error) {
-        console.error("Error loading services:", error)
-        setServices(mockServices)
-      }
+      setServices(servicesResponse.data.map(mapApiServiceToService))
+      setCategories(categoriesResponse.data.map((category) => ({ id: category.id, name: category.name })))
+      setSlas(slasResponse.data.map((sla) => ({ id: sla.id, name: sla.name })))
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        description: error instanceof Error ? error.message : "No pudimos cargar los servicios.",
+      })
+    } finally {
       setIsLoading(false)
     }
+  }, [toast])
 
-    loadServices()
+  useEffect(() => {
+    loadInitialData()
+  }, [loadInitialData])
+
+  useEffect(() => {
     const handleResize = () => {
       const compactScreen = window.innerWidth < VIEW_TOGGLE_BREAKPOINT
       setIsCompactView(compactScreen)
@@ -95,22 +86,42 @@ export default function ServicesPage() {
     return () => window.removeEventListener("resize", handleResize)
   }, [])
 
-  useEffect(() => {
-    if (services.length > 0) {
-      localStorage.setItem("services", JSON.stringify(services))
+  const loadSubcategories = useCallback(async (categoryId: number) => {
+    if (subcategoriesCache.current[categoryId]) {
+      return subcategoriesCache.current[categoryId]
     }
-  }, [services])
 
-  const filteredServices = services.filter((service) => {
-    const matchesSearch =
-      service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      service.description.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = filterCategory === "all" || service.category === filterCategory
-    const matchesStatus = filterStatus === "all" || service.status === filterStatus
-    return matchesSearch && matchesCategory && matchesStatus
-  })
+    try {
+      const response = await fetchSubcategories(categoryId)
+      const options = response.map((sub) => ({ id: sub.id, name: sub.name }))
+      subcategoriesCache.current[categoryId] = options
+      return options
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        description: error instanceof Error ? error.message : "No pudimos cargar las subcategorías.",
+      })
+      return []
+    }
+  }, [toast])
 
-  const categories = ["all", ...new Set(services.map((s) => s.category))]
+  const filteredServices = useMemo(() => {
+    return services.filter((service) => {
+      const matchesSearch =
+        service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        service.description.toLowerCase().includes(searchTerm.toLowerCase())
+      const matchesCategory = filterCategory === "all" || service.category === filterCategory
+      const matchesStatus = filterStatus === "all" || service.status === filterStatus
+      return matchesSearch && matchesCategory && matchesStatus
+    })
+  }, [filterCategory, filterStatus, searchTerm, services])
+
+  const categoriesFilterOptions = useMemo(() => ["all", ...new Set(services.map((service) => service.category))], [services])
+
+  const totalServices = services.length
+  const activeServices = services.filter((service) => service.status === "Publicado").length
+  const highPriorityServices = services.filter((service) => service.priority === "Alta" || service.priority === "Crítica").length
+  const effectiveViewMode = isCompactView ? "cards" : viewMode
 
   const handleAddService = () => {
     setSelectedService(null)
@@ -122,59 +133,78 @@ export default function ServicesPage() {
     setDialogOpen(true)
   }
 
-  const handleDeleteService = (id: string) => {
-    setServices(services.filter((s) => s.id !== id))
-  }
-
-  const handleSaveService = (data: Omit<Service, "id" | "createdAt">) => {
-    if (selectedService) {
-      setServices(services.map((s) => (s.id === selectedService.id ? { ...s, ...data } : s)))
-    } else {
-      setServices([
-        ...services,
-        {
-          id: String(Date.now()),
-          ...data,
-          createdAt: new Date(),
-        },
-      ])
+  const handleDeleteService = async (id: number) => {
+    try {
+      await deleteServiceRecord(id)
+      toast({ description: "Servicio eliminado correctamente." })
+      await loadInitialData()
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        description: error instanceof Error ? error.message : "No pudimos eliminar el servicio.",
+      })
     }
-    setDialogOpen(false)
   }
 
-  const activeServices = services.filter((s) => s.status === "activo").length
-  const totalServices = services.length
-  const highPriorityServices = services.filter((s) => s.priority === "alta" && s.status === "activo").length
+  const handleSaveService = async (values: ServiceFormValues) => {
+    const payload: ServiceRecordPayload = {
+      code: values.code,
+      name: values.name,
+      description: values.description,
+      category_id: values.categoryId,
+      subcategory_id: values.subcategoryId ?? null,
+      sla_id: values.slaId,
+      priority: values.priority,
+      status: values.status,
+      keywords: values.keywords || null,
+      metadata: { channel: "portal" },
+    }
+
+    try {
+      if (selectedService) {
+        await updateServiceRecord(selectedService.id, payload)
+        toast({ description: "Servicio actualizado correctamente." })
+      } else {
+        await createServiceRecord(payload)
+        toast({ description: "Servicio creado correctamente." })
+      }
+      await loadInitialData()
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        description: error instanceof Error ? error.message : "No pudimos guardar el servicio.",
+      })
+      throw error
+    }
+  }
 
   if (isLoading) {
     return (
-      <div className="p-6 md:p-8 flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-primary/20 mb-4">
-            <Clock className="w-6 h-6 text-primary animate-spin" />
+      <div className="flex h-full w-full items-center justify-center">
+        <div className="flex flex-col gap-4 text-center">
+          <div className="flex items-center justify-center gap-3 text-muted-foreground">
+            <Clock className="w-5 h-5 animate-spin" />
+            <span>Cargando servicios del catálogo…</span>
           </div>
-          <p className="text-muted-foreground">Cargando servicios...</p>
         </div>
       </div>
     )
   }
 
-  const effectiveViewMode = isCompactView ? "cards" : viewMode
-
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-6">
+    <div className="p-6 md:p-8 space-y-6">
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Gestión de Servicios</h1>
-            <p className="text-sm sm:text-base text-muted-foreground mt-1">
-              Administra el catálogo de servicios disponibles
-            </p>
+            <p className="text-sm uppercase tracking-wide text-muted-foreground">Panel de Servicios</p>
+            <h1 className="text-3xl font-bold text-foreground">Gestión del catálogo interno</h1>
+            <p className="text-muted-foreground mt-1">Administra los servicios, SLA y niveles de prioridad publicados.</p>
           </div>
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
             <Button
               onClick={handleAddService}
-              className="bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2 w-full sm:w-auto"
+              disabled={categories.length === 0 || slas.length === 0}
+              className="bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2 w-full md:w-auto disabled:opacity-60"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Nuevo servicio</span>
@@ -190,21 +220,11 @@ export default function ServicesPage() {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.05 }}
       >
-        <Card className="border border-primary/20 bg-gradient-to-br from-card to-card/50 backdrop-blur-xl p-4">
-          <div className="text-xs sm:text-sm text-muted-foreground mb-1">Total de Servicios</div>
-          <div className="text-xl sm:text-2xl font-bold text-foreground">{totalServices}</div>
-        </Card>
-        <Card className="border border-primary/20 bg-gradient-to-br from-card to-card/50 backdrop-blur-xl p-4">
-          <div className="text-xs sm:text-sm text-muted-foreground mb-1">Servicios Activos</div>
-          <div className="text-xl sm:text-2xl font-bold text-green-500">{activeServices}</div>
-        </Card>
-        <Card className="border border-primary/20 bg-gradient-to-br from-card to-card/50 backdrop-blur-xl p-4">
-          <div className="text-xs sm:text-sm text-muted-foreground mb-1">Alta Prioridad Activos</div>
-          <div className="text-xl sm:text-2xl font-bold text-destructive">{highPriorityServices}</div>
-        </Card>
+        <SummaryCard label="Total de Servicios" value={totalServices} />
+        <SummaryCard label="Servicios Publicados" value={activeServices} highlight="success" />
+        <SummaryCard label="Alta Prioridad" value={highPriorityServices} highlight="danger" />
       </motion.div>
 
-      {/* Search and filters */}
       <motion.div
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
         initial={{ opacity: 0 }}
@@ -230,64 +250,40 @@ export default function ServicesPage() {
           whileHover={{ borderColor: "hsl(var(--primary))" }}
         >
           <option value="all">Categoría</option>
-          {categories
-            .filter((c) => c !== "all")
-            .map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
+          {categoriesFilterOptions
+            .filter((option) => option !== "all")
+            .map((category) => (
+              <option key={category} value={category}>
+                {category}
               </option>
             ))}
         </motion.select>
 
-        <div className="flex gap-2">
-          <motion.select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3 py-2 rounded-lg bg-secondary/50 border border-primary/20 text-foreground cursor-pointer flex-1 text-sm"
-            whileHover={{ borderColor: "hsl(var(--primary))" }}
-          >
-            <option value="all">Estado</option>
-            <option value="activo">Activo</option>
-            <option value="inactivo">Inactivo</option>
-          </motion.select>
+        <motion.select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as "all" | ServiceStatus)}
+          className="px-3 py-2 rounded-lg bg-secondary/50 border border-primary/20 text-foreground cursor-pointer text-sm"
+          whileHover={{ borderColor: "hsl(var(--primary))" }}
+        >
+          <option value="all">Estado</option>
+          {STATUS_FILTERS.filter((status) => status !== "all").map((status) => (
+            <option key={status} value={status}>
+              {status}
+            </option>
+          ))}
+        </motion.select>
 
+        <div className="flex gap-2 justify-end">
           {!isCompactView && (
             <div className="flex gap-1 bg-secondary/50 border border-primary/20 rounded-lg p-1">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setViewMode("table")}
-                className={cn(
-                  "p-2 rounded transition-colors",
-                  viewMode === "table" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground",
-                )}
-                title="Vista tabla"
-              >
-                <List className="w-4 h-4" />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setViewMode("cards")}
-                className={cn(
-                  "p-2 rounded transition-colors",
-                  viewMode === "cards" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground",
-                )}
-                title="Vista tarjetas"
-              >
-                <Grid3x3 className="w-4 h-4" />
-              </motion.button>
+              <ToggleButton active={effectiveViewMode === "table"} icon={List} label="Vista tabla" onClick={() => setViewMode("table")} />
+              <ToggleButton active={effectiveViewMode === "cards"} icon={Grid3x3} label="Vista tarjetas" onClick={() => setViewMode("cards")} />
             </div>
           )}
         </div>
       </motion.div>
 
-      {/* Services view - table or cards */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-      >
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2 }}>
         {effectiveViewMode === "table" ? (
           <ServiceTable services={filteredServices} onEdit={handleEditService} onDelete={handleDeleteService} />
         ) : (
@@ -295,12 +291,97 @@ export default function ServicesPage() {
         )}
       </motion.div>
 
-      {/* Service dialog */}
       <AnimatePresence>
         {dialogOpen && (
-          <ServiceDialog service={selectedService} onClose={() => setDialogOpen(false)} onSave={handleSaveService} />
+          <ServiceDialog
+            service={selectedService}
+            categories={categories}
+            slas={slas}
+            loadSubcategories={loadSubcategories}
+            onClose={() => {
+              setDialogOpen(false)
+              setSelectedService(null)
+            }}
+            onSave={handleSaveService}
+          />
         )}
       </AnimatePresence>
     </div>
   )
+}
+
+function SummaryCard({
+  label,
+  value,
+  highlight,
+}: {
+  label: string
+  value: number
+  highlight?: "success" | "danger"
+}) {
+  return (
+    <Card className="border border-primary/20 bg-gradient-to-br from-card to-card/50 backdrop-blur-xl p-4">
+      <div className="text-xs sm:text-sm text-muted-foreground mb-1">{label}</div>
+      <div
+        className={cn(
+          "text-xl sm:text-2xl font-bold text-foreground",
+          highlight === "success" && "text-green-500",
+          highlight === "danger" && "text-destructive",
+        )}
+      >
+        {value}
+      </div>
+    </Card>
+  )
+}
+
+function ToggleButton({
+  active,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  active: boolean
+  icon: ElementType
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <motion.button
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
+      onClick={onClick}
+      className={cn(
+        "p-2 rounded transition-colors",
+        active ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground",
+      )}
+      title={label}
+    >
+      <Icon className="w-4 h-4" />
+    </motion.button>
+  )
+}
+
+function mapApiServiceToService(service: ApiService): Service {
+  const normalize = (value?: string | null) =>
+    value?.normalize("NFD").replace(/[\u0300-\u036f]/g, "") ?? ""
+
+  const priority = service.priority === "Cr�tica" ? "Crítica" : service.priority
+
+  return {
+    id: service.id,
+    code: service.code,
+    name: service.name,
+    description: service.description,
+    category: service.category?.name ?? "Sin categoría",
+    categoryId: service.category?.id ?? null,
+    subcategory: service.subcategory?.name ?? null,
+    subcategoryId: service.subcategory?.id ?? null,
+    priority: priority as ServicePriority,
+    status: service.status,
+    sla: service.sla?.name ?? "Sin SLA",
+    slaId: service.sla?.id ?? null,
+    keywords: service.keywords ?? "",
+    createdAt: new Date(service.created_at),
+  }
 }

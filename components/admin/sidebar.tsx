@@ -9,27 +9,17 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 
 import {
-
   LayoutDashboard,
-
   Package,
-
   FolderOpen,
-
   Settings,
-
   BarChart3,
-
   BookMarked,
-
   Menu,
-
   X,
-
   Calendar,
-
   Users,
-
+  ClipboardList,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -65,6 +55,11 @@ const menuItems: MenuItem[] = [
     label: "Servicios",
     href: "/panel/servicios",
     icon: Package,
+  },
+  {
+    label: "Solicitudes",
+    href: "/panel/solicitudes",
+    icon: ClipboardList,
   },
   {
     label: "Categorías",

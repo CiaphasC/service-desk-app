@@ -38,6 +38,12 @@ Sistema integral de gestión de servicios (Service Desk) construido con Next.js 
 - **TypeScript** - Tipado estático
 - **Tailwind CSS 4** - Framework de CSS utility-first
 
+### Backend
+- **Laravel 12** - Framework PHP moderno
+- **MySQL 8.0+** - Base de datos relacional
+- **Sanctum** - Autenticación API
+- **Eloquent ORM** - Mapeo objeto-relacional
+
 ### UI Components
 - **Radix UI** - Componentes accesibles sin estilos
 - **shadcn/ui** - Componentes de UI reutilizables
@@ -58,46 +64,138 @@ Sistema integral de gestión de servicios (Service Desk) construido con Next.js 
 ## 📦 Instalación
 
 ### Requisitos Previos
+
+**Frontend:**
 - Node.js 18+ 
 - pnpm (recomendado) o npm
 
-### Pasos de Instalación
+**Backend:**
+- PHP >= 8.2
+- Composer
+- MySQL >= 8.0 / MariaDB >= 10.3
 
-1. **Clonar el repositorio**
+### Instalación Rápida
+
+#### 1. Clonar el repositorio
 ```bash
 git clone https://github.com/CiaphasC/Helix-Service-Desk-Suite.git
 cd Helix-Service-Desk-Suite
 ```
 
-2. **Instalar dependencias**
+#### 2. Instalar y configurar el Backend
+
 ```bash
+cd backend
+
+# Instalar dependencias
+composer install
+
+# Copiar archivo de configuración
+cp .env.example .env
+
+# Generar clave de aplicación
+php artisan key:generate
+
+# Configurar base de datos en .env
+# Editar DB_DATABASE, DB_USERNAME, DB_PASSWORD
+
+# Crear base de datos
+mysql -u root -p -e "CREATE DATABASE helix_service_desk CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# Ejecutar migraciones y cargar datos demo
+php artisan migrate:fresh --seed --seeder=CatalogoDemoSeeder
+
+# Iniciar servidor backend
+php artisan serve
+```
+
+**Alternativamente, usa el script automatizado:**
+
+Windows (PowerShell):
+```powershell
+cd backend
+.\install.ps1
+```
+
+Linux/Mac:
+```bash
+cd backend
+chmod +x install.sh
+./install.sh
+```
+
+#### 3. Instalar y configurar el Frontend
+
+```bash
+# Desde la raíz del proyecto
+cd ..
+
+# Instalar dependencias
 pnpm install
 # o
 npm install
-```
 
-3. **Ejecutar en modo desarrollo**
-```bash
+# Iniciar servidor frontend
 pnpm dev
 # o
 npm run dev
 ```
 
-4. **Abrir en el navegador**
-```
-http://localhost:3000
-```
+#### 4. Acceder a la aplicación
+
+- **Frontend**: http://localhost:3000
+- **Backend API**: http://localhost:8000
+
+### Usuarios Demo
+
+| Email | Contraseña | Rol |
+|-------|------------|-----|
+| admin@helix.local | Secret#123 | Administrador |
+| analista@helix.local | Secret#123 | Administrador |
+| usuario.demo@helix.local | Secret#123 | Usuario |
 
 ## 🏗️ Estructura del Proyecto
 
 ```
 service-desk/
-├── app/                    # Next.js App Router
+├── app/                    # Next.js App Router (Frontend)
 │   ├── panel/             # Panel de administración
 │   │   ├── auditoria/     # Auditoría del sistema
 │   │   ├── calendario/    # Gestión de calendario
 │   │   ├── categorias/    # Gestión de categorías
 │   │   ├── plantillas/    # Plantillas de formularios
+│   │   ├── servicios/     # Gestión de servicios
+│   │   ├── sla/           # Gestión de SLA
+│   │   └── usuarios/      # Gestión de usuarios
+│   ├── registro/          # Página de registro
+│   ├── servicios/         # Catálogo de servicios público
+│   ├── layout.tsx         # Layout principal
+│   └── page.tsx           # Página de inicio/login
+├── backend/               # Laravel Backend API
+│   ├── app/              # Código de aplicación
+│   │   ├── Models/       # Modelos Eloquent
+│   │   ├── Http/         # Controladores y middleware
+│   │   └── Enums/        # Enumeraciones
+│   ├── database/         # Migraciones y seeders
+│   │   ├── migrations/   # Migraciones de BD
+│   │   └── seeders/      # Seeders de datos
+│   ├── routes/           # Rutas API
+│   └── README.md         # Documentación del backend
+├── components/            # Componentes React
+│   ├── admin/            # Componentes del panel admin
+│   ├── auth/             # Componentes de autenticación
+│   ├── categories/       # Componentes de categorías
+│   ├── dashboard/        # Componentes del dashboard
+│   ├── forms/            # Constructor de formularios
+│   ├── providers/        # Providers de contexto
+│   ├── services/         # Componentes de servicios
+│   └── ui/               # Componentes UI reutilizables
+├── hooks/                # Custom React Hooks
+├── lib/                  # Utilidades y helpers
+├── types/                # Definiciones de TypeScript
+├── public/               # Archivos estáticos
+└── styles/               # Estilos globales
+```
 │   │   ├── servicios/     # Gestión de servicios
 │   │   ├── sla/           # Gestión de SLA
 │   │   └── usuarios/      # Gestión de usuarios
@@ -212,3 +310,35 @@ Este proyecto es de código abierto y está disponible bajo la licencia MIT.
 ---
 
 ⭐ Si este proyecto te resulta útil, considera darle una estrella en GitHub!
+## Backend Laravel API
+
+El backend vive en `backend/` y expone una API REST con Laravel 12 + MySQL.
+
+1. **Instalación**
+   ```bash
+   cd backend
+   composer install
+   cp .env.example .env
+   ```
+2. **Configura `.env`** con tus credenciales de MySQL y la URL del frontend (`FRONTEND_URL=http://localhost:3000`).
+3. **Migraciones y seeders**
+   ```bash
+   php artisan key:generate
+   php artisan migrate --seed
+   ```
+4. **Servidor de desarrollo**
+   ```bash
+   php artisan serve --host=0.0.0.0 --port=8000
+   ```
+
+## Integración Frontend ↔ Backend
+
+Configura `NEXT_PUBLIC_API_URL` en `.env.local` (usa `.env.example` como guía) para que Next.js consuma la API (`http://localhost:8000/api` por defecto).
+
+- La pantalla de autenticación ahora usa `lib/api/auth.ts` para crear/iniciar sesión y almacena el token.
+- `app/servicios/page.tsx` consume `fetchPublicServices` y `fetchCategories` para pintar el catálogo real.
+- Utilidades adicionales (`lib/api/catalog.ts`) exponen CRUD de categorías, servicios, SLAs y plantillas.
+
+Siguientes pasos recomendados: conectar el resto del panel a estas utilidades y manejar toasts/errores globales.
+
+Credenciales iniciales del seed: **admin@helix.local / Secret#123** (rol Administrador).

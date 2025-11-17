@@ -1,10 +1,19 @@
+export type ServicePriority = "Baja" | "Media" | "Alta" | "Crítica"
+export type ServiceStatus = "Borrador" | "Publicado" | "Inactivo"
+
 export interface Service {
-  id: string
+  id: number
+  code: string
   name: string
   description: string
   category: string
-  priority: "alta" | "media" | "baja"
-  status: "activo" | "inactivo"
+  categoryId?: number | null
+  subcategory?: string | null
+  subcategoryId?: number | null
+  priority: ServicePriority
+  status: ServiceStatus
   sla: string
+  slaId?: number | null
+  keywords?: string | null
   createdAt: Date
 }

@@ -7,8 +7,47 @@ import { Search, Filter, Zap } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { fetchPublicServices, fetchPublicCategories } from "@/lib/api/catalog"
 import type { Service } from "@/types/service"
 import type { Category } from "@/types/category"
+import type { ApiCategory, ApiService } from "@/types/api"
+
+const iconPalette = ["💡", "🧠", "🛠️", "⚙️", "🛰️", "🔐", "🧩", "🚀"]
+const gradientPalette = [
+  "from-blue-500 to-cyan-500",
+  "from-purple-500 to-pink-500",
+  "from-emerald-500 to-teal-500",
+  "from-amber-500 to-orange-500",
+  "from-indigo-500 to-blue-500",
+  "from-rose-500 to-red-500",
+]
+
+const mapApiCategoryToUi = (category: ApiCategory, index: number): Category => ({
+  id: String(category.id),
+  name: category.name,
+  description: category.description ?? "",
+  icon: iconPalette[index % iconPalette.length],
+  color: gradientPalette[index % gradientPalette.length],
+  servicesCount: category.services_count ?? 0,
+  createdAt: new Date(category.created_at),
+})
+
+const mapApiServiceToUi = (service: ApiService): Service => ({
+  id: service.id,
+  code: service.code,
+  name: service.name,
+  description: service.description,
+  category: service.category?.name ?? "Catálogo general",
+  categoryId: service.category?.id ?? null,
+  subcategory: service.subcategory?.name ?? null,
+  subcategoryId: service.subcategory?.id ?? null,
+  priority: service.priority === "Crítica" || service.priority === "Cr�tica" ? "Crítica" : service.priority,
+  status: service.status,
+  sla: service.sla?.name ?? "Sin SLA",
+  slaId: service.sla?.id ?? null,
+  keywords: service.keywords ?? "",
+  createdAt: new Date(service.created_at),
+})
 
 export default function ServicesCatalogPage() {
   const searchParams = useSearchParams()
@@ -21,32 +60,29 @@ export default function ServicesCatalogPage() {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    const loadData = () => {
+    const loadData = async () => {
+      setIsLoading(true)
       try {
-        // Load services
-        const storedServices = localStorage.getItem("services")
-        if (storedServices) {
-          const parsed = JSON.parse(storedServices)
-          // Only show active services in public catalog
-          setServices(
-            parsed
-              .filter((s: Service) => s.status === "activo")
-              .map((s: Service) => ({ ...s, createdAt: new Date(s.createdAt) })),
-          )
-        }
+        const [serviceResponse, categoryResponse] = await Promise.all([
+          fetchPublicServices(),
+          fetchPublicCategories(),
+        ])
 
-        // Load categories
-        const storedCategories = localStorage.getItem("categories")
-        if (storedCategories) {
-          setCategories(JSON.parse(storedCategories))
-        }
+        setServices(
+          serviceResponse
+            .filter((service) => service.status === "Publicado")
+            .map((service) => mapApiServiceToUi(service)),
+        )
+
+        setCategories(categoryResponse.map((category, index) => mapApiCategoryToUi(category, index)))
       } catch (error) {
         console.error("Error loading data:", error)
+      } finally {
+        setIsLoading(false)
       }
-      setIsLoading(false)
     }
 
-    loadData()
+    void loadData()
   }, [])
 
   const filteredServices = services.filter((service) => {
@@ -187,16 +223,16 @@ export default function ServicesCatalogPage() {
                     <Badge
                       variant="outline"
                       className={
-                        service.priority === "alta"
+                        service.priority === "Alta"
                           ? "border-destructive/50 bg-destructive/10 text-destructive"
-                          : service.priority === "media"
+                          : service.priority === "Media"
                             ? "border-orange-500/50 bg-orange-500/10 text-orange-500"
                             : "border-green-500/50 bg-green-500/10 text-green-500"
                       }
                     >
-                      {service.priority === "alta" && "Prioritario"}
-                      {service.priority === "media" && "Estándar"}
-                      {service.priority === "baja" && "Básico"}
+                      {service.priority === "Alta" && "Prioritario"}
+                      {service.priority === "Media" && "Estándar"}
+                      {service.priority === "Baja" && "Básico"}
                     </Badge>
                   </div>
 

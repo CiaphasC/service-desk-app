@@ -1,20 +1,19 @@
 export interface Category {
-  id: string
+  id: number
   name: string
   description: string
   icon: string
   color: string
+  active: boolean
   servicesCount: number
   createdAt: Date
 }
 
-export interface SLA {
-  id: string
+export interface Subcategory {
+  id: number
+  categoryId: number
   name: string
   description: string
-  responseTime: number // in minutes
-  resolutionTime: number // in minutes
-  category: string
-  priority: "baja" | "media" | "alta"
+  active: boolean
   createdAt: Date
 }

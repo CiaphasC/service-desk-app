@@ -7,39 +7,54 @@ import { X, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import type { SLA } from "@/types/category"
+import type { SLA } from "@/types/sla"
+
+export interface SlaFormValues {
+  name: string
+  description: string
+  responseTime: number
+  resolutionTime: number
+  pauseConditions: string
+}
 
 interface SLADialogProps {
   sla: SLA | null
-  categories: string[]
   onClose: () => void
-  onSave: (data: Omit<SLA, "id" | "createdAt">) => void
+  onSave: (data: SlaFormValues) => Promise<void>
 }
 
-export function SLADialog({ sla, categories, onClose, onSave }: SLADialogProps) {
-  const [formData, setFormData] = useState({
+export function SLADialog({ sla, onClose, onSave }: SLADialogProps) {
+  const [formData, setFormData] = useState<SlaFormValues>({
     name: "",
     description: "",
-    responseTime: 2,
-    resolutionTime: 24,
-    category: categories[0] || "General",
-    priority: "media" as const,
+    responseTime: 60,
+    resolutionTime: 240,
+    pauseConditions: "",
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     if (sla) {
       setFormData({
         name: sla.name,
-        description: sla.description,
+        description: sla.description ?? "",
         responseTime: sla.responseTime,
         resolutionTime: sla.resolutionTime,
-        category: sla.category,
-        priority: sla.priority,
+        pauseConditions: sla.pauseConditions ?? "",
+      })
+    } else {
+      setFormData({
+        name: "",
+        description: "",
+        responseTime: 60,
+        resolutionTime: 240,
+        pauseConditions: "",
       })
     }
     setErrors({})
+    setSubmitError(null)
   }, [sla])
 
   const validateForm = (): boolean => {
@@ -57,6 +72,10 @@ export function SLADialog({ sla, categories, onClose, onSave }: SLADialogProps) 
       newErrors.resolutionTime = "El tiempo de resolución debe ser mayor a 0"
     }
 
+    if (formData.resolutionTime < formData.responseTime) {
+      newErrors.resolutionTime = "La resolución debe ser mayor o igual al tiempo de respuesta"
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -67,10 +86,22 @@ export function SLADialog({ sla, categories, onClose, onSave }: SLADialogProps) 
     if (!validateForm()) return
 
     setIsSubmitting(true)
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    setSubmitError(null)
 
-    onSave(formData)
-    setIsSubmitting(false)
+    try {
+      await onSave({
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        responseTime: formData.responseTime,
+        resolutionTime: formData.resolutionTime,
+        pauseConditions: formData.pauseConditions.trim(),
+      })
+      onClose()
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "No se pudo guardar el SLA.")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -98,10 +129,12 @@ export function SLADialog({ sla, categories, onClose, onSave }: SLADialogProps) 
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-          {Object.keys(errors).length > 0 && (
+          {(Object.keys(errors).length > 0 || submitError) && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>Por favor corrige los errores en el formulario</AlertDescription>
+              <AlertDescription>
+                {submitError ?? "Por favor corrige los errores en el formulario"}
+              </AlertDescription>
             </Alert>
           )}
 
@@ -162,34 +195,15 @@ export function SLADialog({ sla, categories, onClose, onSave }: SLADialogProps) 
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-2">Categoría</label>
-              <select
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full px-3 py-2 bg-secondary/50 border border-primary/20 rounded-lg text-foreground"
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-2">Prioridad</label>
-              <select
-                value={formData.priority}
-                onChange={(e) => setFormData({ ...formData, priority: e.target.value as any })}
-                className="w-full px-3 py-2 bg-secondary/50 border border-primary/20 rounded-lg text-foreground"
-              >
-                <option value="baja">Baja</option>
-                <option value="media">Media</option>
-                <option value="alta">Alta</option>
-              </select>
-            </div>
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-2">Condiciones de pausa</label>
+            <textarea
+              value={formData.pauseConditions}
+              onChange={(e) => setFormData((prev) => ({ ...prev, pauseConditions: e.target.value }))}
+              placeholder="Describe en qué situaciones se pausa el reloj del SLA..."
+              className="w-full px-3 py-2 bg-secondary/50 border border-primary/20 rounded-lg text-foreground resize-none"
+              rows={3}
+            />
           </div>
         </form>
 
@@ -204,11 +218,7 @@ export function SLADialog({ sla, categories, onClose, onSave }: SLADialogProps) 
           >
             Cancelar
           </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="bg-gradient-to-r from-primary to-accent text-primary-foreground"
-          >
+          <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-gradient-to-r from-primary to-accent text-primary-foreground">
             {isSubmitting ? "Guardando..." : sla ? "Actualizar" : "Crear"} SLA
           </Button>
         </div>

@@ -10,6 +10,7 @@ import { ArrowRight, Eye, EyeOff } from "lucide-react"
 import gsap from "gsap"
 import { useLightEffects } from "@/components/providers/light-effects-provider"
 import { useAuthAnimation } from "@/hooks/use-auth-animation"
+import { login as apiLogin, register as apiRegister } from "@/lib/api/auth"
 
 type AuthMode = "login" | "register"
 
@@ -39,6 +40,7 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
   const [registerShowConfirmPassword, setRegisterShowConfirmPassword] = useState(false)
   const [registerLoading, setRegisterLoading] = useState(false)
   const [selectedRole, setSelectedRole] = useState<"admin" | "user">("user")
+  const [authError, setAuthError] = useState<string | null>(null)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const floatingElementsRef = useRef<HTMLDivElement>(null)
@@ -181,6 +183,7 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
   const switchMode = useCallback(
     (nextMode: AuthMode) => {
       if (nextMode === mode || isTransitioning) return
+      setAuthError(null)
       const currentWrapper = (mode === "login" ? loginWrapperRef : registerWrapperRef).current
       const targetWrapper = (nextMode === "login" ? loginWrapperRef : registerWrapperRef).current
       const currentCard = (mode === "login" ? loginCardRef : registerCardRef).current
@@ -257,37 +260,22 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
     async (event: React.FormEvent) => {
       event.preventDefault()
       killBaseAnimations()
+      setAuthError(null)
       setLoginLoading(true)
 
-      const buttonContent = loginButtonRef.current?.querySelector("span")
-      if (buttonContent) {
-        gsap.to(buttonContent, {
-          opacity: 0,
-          y: -10,
-          duration: 0.3,
-          ease: "power2.in",
+      try {
+        await apiLogin({
+          login: loginForm.email,
+          password: loginForm.password,
+          remember: true,
         })
+        playSuccessAnimation(loginCardRef, loginButtonRef, () => router.push("/panel"))
+      } catch (error) {
+        setAuthError(error instanceof Error ? error.message : "No pudimos iniciar sesión. Intenta nuevamente.")
+        setLoginLoading(false)
       }
-
-      gsap.to(loginCardRef.current, {
-        scale: 0.95,
-        opacity: 0.8,
-        duration: 0.4,
-        ease: "power2.inOut",
-      })
-
-      setTimeout(() => {
-        gsap.to(loginCardRef.current, {
-          scale: 1.05,
-          opacity: 0,
-          y: -100,
-          duration: 0.6,
-          ease: "power3.in",
-          onComplete: () => router.push("/panel"),
-        })
-      }, 800)
     },
-    [killBaseAnimations, router],
+    [killBaseAnimations, loginForm.email, loginForm.password, playSuccessAnimation, router],
   )
 
   const handleRegisterSubmit = useCallback(
@@ -295,43 +283,38 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
       event.preventDefault()
 
       if (registerForm.password !== registerForm.confirmPassword) {
-        alert("Las contraseñas no coinciden")
+        setAuthError("Las contraseñas no coinciden")
         return
       }
 
       killBaseAnimations()
+      setAuthError(null)
       setRegisterLoading(true)
 
-      const buttonContent = registerButtonRef.current?.querySelector("span")
-      if (buttonContent) {
-        gsap.to(buttonContent, {
-          opacity: 0,
-          y: -10,
-          duration: 0.3,
-          ease: "power2.in",
+      const derivedUsername =
+        registerForm.email.split("@")[0]?.replace(/[^a-zA-Z0-9]/g, "") ||
+        registerForm.name.replace(/\s+/g, "").toLowerCase() ||
+        `usuario${Date.now()}`
+
+      try {
+        await apiRegister({
+          full_name: registerForm.name,
+          username: derivedUsername,
+          email: registerForm.email,
+          password: registerForm.password,
+          password_confirmation: registerForm.confirmPassword,
+          role: selectedRole === "admin" ? "Administrador" : "Usuario",
         })
+
+        playSuccessAnimation(registerCardRef, registerButtonRef, () => router.push("/panel"))
+      } catch (error) {
+        setAuthError(error instanceof Error ? error.message : "No pudimos completar el registro.")
+        setRegisterLoading(false)
       }
-
-      gsap.to(registerCardRef.current, {
-        scale: 0.95,
-        opacity: 0.8,
-        duration: 0.4,
-        ease: "power2.inOut",
-      })
-
-      setTimeout(() => {
-        gsap.to(registerCardRef.current, {
-          scale: 1.05,
-          opacity: 0,
-          y: -100,
-          duration: 0.6,
-          ease: "power3.in",
-          onComplete: () => router.push("/panel"),
-        })
-      }, 800)
     },
-    [killBaseAnimations, registerForm.confirmPassword, registerForm.password, router],
+    [killBaseAnimations, playSuccessAnimation, registerForm, router, selectedRole],
   )
+
 
   const handleRoleSelect = useCallback((role: "admin" | "user") => {
     setSelectedRole(role)
@@ -458,6 +441,9 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
                     </>
                   )}
                 </Button>
+                {authError && mode === "login" && (
+                  <p className="text-center text-sm text-red-400">{authError}</p>
+                )}
               </form>
 
               <div className="mt-8 border-t border-slate-700/50 pt-6 text-center text-xs text-slate-500">
@@ -644,6 +630,9 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
                     </>
                   )}
                 </Button>
+                {authError && mode === "register" && (
+                  <p className="text-center text-sm text-red-400">{authError}</p>
+                )}
               </form>
 
               <div className="mt-6 border-t border-slate-700/50 pt-6 text-center text-xs text-slate-400">

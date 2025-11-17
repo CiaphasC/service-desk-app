@@ -5,7 +5,7 @@ import { X, Copy, ChevronUp, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
-import type { FormField } from "@/types/form-template"
+import type { FormField, TemplateFieldType } from "@/types/form-template"
 
 interface FormFieldBuilderProps {
   field: FormField
@@ -18,6 +18,17 @@ interface FormFieldBuilderProps {
   canMoveDown: boolean
 }
 
+const FIELD_TYPES: Array<{ value: TemplateFieldType; label: string }> = [
+  { value: "texto", label: "Texto corto" },
+  { value: "textarea", label: "Texto largo" },
+  { value: "email", label: "Correo" },
+  { value: "numero", label: "Número" },
+  { value: "fecha", label: "Fecha" },
+  { value: "select", label: "Lista desplegable" },
+  { value: "checkbox", label: "Casillas de verificación" },
+  { value: "archivo", label: "Archivo adjunto" },
+]
+
 export function FormFieldBuilder({
   field,
   onUpdate,
@@ -28,7 +39,15 @@ export function FormFieldBuilder({
   canMoveUp,
   canMoveDown,
 }: FormFieldBuilderProps) {
-  const fieldTypes = ["text", "email", "number", "textarea", "select", "checkbox", "radio", "date"]
+  const sanitizeFieldName = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9_]/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "")
+      .toLowerCase()
+      .trim()
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
@@ -93,16 +112,28 @@ export function FormFieldBuilder({
             <label className="block text-sm font-medium text-foreground mb-2">Tipo de campo *</label>
             <select
               value={field.type}
-              onChange={(e) => onUpdate({ ...field, type: e.target.value as any })}
+              onChange={(e) => onUpdate({ ...field, type: e.target.value as TemplateFieldType })}
               className="w-full px-3 py-2 bg-secondary/50 border border-primary/20 rounded-lg text-foreground"
             >
-              {fieldTypes.map((type) => (
-                <option key={type} value={type}>
-                  {type.charAt(0).toUpperCase() + type.slice(1)}
+              {FIELD_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
                 </option>
               ))}
             </select>
           </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-2">Identificador técnico *</label>
+          <Input
+            value={field.fieldName ?? ""}
+            onChange={(e) => onUpdate({ ...field, fieldName: sanitizeFieldName(e.target.value) })}
+            placeholder="Ej: nombre_completo"
+            className="bg-secondary/50 border-primary/20 font-mono text-sm"
+            required
+          />
+          <p className="text-xs text-muted-foreground mt-1">Sin espacios, se usa en las respuestas almacenadas.</p>
         </div>
 
         <div>
@@ -116,7 +147,7 @@ export function FormFieldBuilder({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-2">Descripción</label>
+          <label className="block text-sm font-medium text-foreground mb-2">Descripción / texto de ayuda</label>
           <textarea
             value={field.description || ""}
             onChange={(e) => onUpdate({ ...field, description: e.target.value })}
@@ -126,7 +157,7 @@ export function FormFieldBuilder({
           />
         </div>
 
-        {["select", "radio", "checkbox"].includes(field.type) && (
+        {["select", "checkbox"].includes(field.type) && (
           <div>
             <label className="block text-sm font-medium text-foreground mb-2">Opciones (una por línea) *</label>
             <textarea

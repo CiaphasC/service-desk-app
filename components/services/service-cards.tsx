@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 interface ServiceCardsProps {
   services: Service[]
   onEdit: (service: Service) => void
-  onDelete: (id: string) => void
+  onDelete: (id: number) => void
 }
 
 export function ServiceCards({ services, onEdit, onDelete }: ServiceCardsProps) {
@@ -53,24 +53,24 @@ export function ServiceCards({ services, onEdit, onDelete }: ServiceCardsProps) 
                   variant="outline"
                   className={cn(
                     "text-xs",
-                    service.priority === "alta" && "border-destructive/50 bg-destructive/10 text-destructive",
-                    service.priority === "media" && "border-orange-500/50 bg-orange-500/10 text-orange-500",
-                    service.priority === "baja" && "border-green-500/50 bg-green-500/10 text-green-500",
+                    service.priority === "Alta" && "border-destructive/50 bg-destructive/10 text-destructive",
+                    service.priority === "Media" && "border-orange-500/50 bg-orange-500/10 text-orange-500",
+                    service.priority === "Baja" && "border-green-500/50 bg-green-500/10 text-green-500",
+                    service.priority === "Crítica" && "border-red-600/50 bg-red-600/10 text-red-500",
                   )}
                 >
-                  {service.priority === "alta" && "Alta"}
-                  {service.priority === "media" && "Media"}
-                  {service.priority === "baja" && "Baja"}
+                  {service.priority}
                 </Badge>
                 <Badge
                   variant="outline"
                   className={cn(
                     "text-xs",
-                    service.status === "activo" && "border-green-500/50 bg-green-500/10 text-green-500",
-                    service.status === "inactivo" && "border-muted-foreground/50 bg-secondary/50 text-muted-foreground",
+                    service.status === "Publicado" && "border-green-500/50 bg-green-500/10 text-green-500",
+                    service.status === "Borrador" && "border-orange-500/50 bg-orange-500/10 text-orange-500",
+                    service.status === "Inactivo" && "border-muted-foreground/50 bg-secondary/50 text-muted-foreground",
                   )}
                 >
-                  {service.status === "activo" ? "Activo" : "Inactivo"}
+                  {service.status}
                 </Badge>
               </div>
 

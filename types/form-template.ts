@@ -1,21 +1,38 @@
+export type TemplateFieldType =
+  | 'texto'
+  | 'textarea'
+  | 'email'
+  | 'numero'
+  | 'fecha'
+  | 'select'
+  | 'checkbox'
+  | 'archivo'
+
 export interface FormField {
   id: string
-  type: "text" | "email" | "number" | "textarea" | "select" | "checkbox" | "radio" | "date"
+  persistedId?: number
+  templateId?: number
+  fieldName: string
   label: string
+  type: TemplateFieldType
   placeholder?: string
-  required: boolean
-  options?: string[] // For select, radio, checkbox
   description?: string
+  options?: string[]
+  required: boolean
   order: number
+  validationPattern?: string | null
+  errorMessage?: string | null
 }
 
 export interface FormTemplate {
-  id: string
+  id?: number
+  serviceId: number | null
+  serviceName?: string
   name: string
   description: string
-  category: string
+  active: boolean
+  version: number
   fields: FormField[]
-  createdAt: Date
-  updatedAt: Date
-  published: boolean
+  createdAt?: Date
+  updatedAt?: Date
 }

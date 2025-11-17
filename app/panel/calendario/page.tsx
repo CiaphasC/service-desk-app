@@ -1,57 +1,25 @@
 "use client"
 
-import { useMemo, useState, useEffect } from "react"
+import { useMemo, useState, useEffect, useCallback } from "react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Clock, User, Zap } from "lucide-react"
+import { useToast } from "@/components/ui/use-toast"
+import { fetchRequests } from "@/lib/api/catalog"
+import type { ApiRequest } from "@/types/api"
 import gsap from "gsap"
 
 type ViewMode = "month" | "week" | "day"
 
-interface Service {
-  id: string
+interface CalendarService {
+  id: number
   name: string
   user: string
   level: "critical" | "high" | "medium" | "low"
   date: string // yyyy-MM-dd
   time: string // HH:mm
 }
-
-const demoServices: Service[] = [
-  {
-    id: "1",
-    name: "Soporte Crítico",
-    user: "Carlos García",
-    level: "critical",
-    date: "2024-11-15",
-    time: "09:00",
-  },
-  {
-    id: "2",
-    name: "Implementación",
-    user: "María López",
-    level: "high",
-    date: "2024-11-15",
-    time: "14:00",
-  },
-  {
-    id: "3",
-    name: "Consultoría",
-    user: "Juan Pérez",
-    level: "medium",
-    date: "2024-11-20",
-    time: "10:00",
-  },
-  {
-    id: "4",
-    name: "Mantenimiento",
-    user: "Ana Martínez",
-    level: "low",
-    date: "2024-11-25",
-    time: "15:00",
-  },
-]
 
 const MONTHS = [
   "Enero",
@@ -75,7 +43,7 @@ const YEARS = (() => {
 
 const getISODate = (date: Date) => date.toISOString().split("T")[0]
 
-const getLevelColor = (level: Service["level"]) => {
+const getLevelColor = (level: CalendarService["level"]) => {
   switch (level) {
     case "critical":
       return "bg-red-500/20 text-red-400 border-red-500/40"
@@ -99,6 +67,9 @@ export default function CalendarPage() {
   const [weekAnchorDate, setWeekAnchorDate] = useState(today)
   const [selectedDateISO, setSelectedDateISO] = useState<string | null>(null)
   const [showModal, setShowModal] = useState(false)
+  const [scheduledServices, setScheduledServices] = useState<CalendarService[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const { toast } = useToast()
 
   const daysInMonth = useMemo(
     () => new Date(currentYear, currentMonth + 1, 0).getDate(),
@@ -107,7 +78,7 @@ export default function CalendarPage() {
 
   const servicesForDate = (date: Date) => {
     const iso = getISODate(date)
-    return demoServices.filter((service) => service.date === iso)
+    return scheduledServices.filter((service) => service.date === iso)
   }
 
   const handleSelectDay = (day: number) => {
@@ -163,12 +134,44 @@ export default function CalendarPage() {
 
   const dayList = Array.from({ length: daysInMonth }, (_, i) => i + 1)
 
+  const loadScheduledServices = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const response = await fetchRequests({ per_page: 200 })
+      setScheduledServices(response.data.map(mapRequestToCalendarService))
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        description: error instanceof Error ? error.message : "No pudimos cargar la agenda.",
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    void loadScheduledServices()
+  }, [loadScheduledServices])
+
   useEffect(() => {
     const contentElement = document.querySelector("[data-calendar-content]")
     if (contentElement) {
       gsap.fromTo(contentElement, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" })
     }
   }, [viewMode, currentYear, currentMonth, weekAnchorDate, activeDate])
+
+  if (isLoading) {
+    return (
+      <div className="p-6 md:p-8 flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-primary/20 mb-4">
+            <Clock className="w-6 h-6 text-primary animate-spin" />
+          </div>
+          <p className="text-muted-foreground">Cargando agenda...</p>
+        </div>
+      </div>
+    )
+  }
 
   const monthView = () => (
     <Card className="border border-blue-500/20 bg-slate-950/40 backdrop-blur-xl p-6">
@@ -569,4 +572,28 @@ export default function CalendarPage() {
       )}
     </div>
   )
+}
+
+function mapRequestToCalendarService(request: ApiRequest): CalendarService {
+  const submittedAt = request.submitted_at ? new Date(request.submitted_at) : new Date()
+  const isoDate = submittedAt.toISOString().split("T")[0]
+  const time = submittedAt.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })
+  const priority = request.service?.priority ?? request.service_snapshot?.priority ?? "Media"
+
+  return {
+    id: request.id,
+    name: request.service?.name ?? request.service_snapshot?.name ?? request.code,
+    user: request.requester?.full_name ?? request.requester?.email ?? "Sin usuario",
+    level: priorityToLevel(priority),
+    date: isoDate,
+    time,
+  }
+}
+
+function priorityToLevel(priority: string): CalendarService["level"] {
+  const normalized = priority.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  if (normalized.includes("crit")) return "critical"
+  if (normalized.includes("alta")) return "high"
+  if (normalized.includes("media")) return "medium"
+  return "low"
 }

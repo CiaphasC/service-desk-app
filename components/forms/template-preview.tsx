@@ -1,17 +1,17 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import type { FormField, FormTemplate } from "@/types/form-template"
+import type { FormTemplate, TemplateFieldType } from "@/types/form-template"
 
-const fieldLabelMap: Record<FormField["type"], string> = {
-  text: "Campo de texto",
-  email: "Correo",
-  number: "Número",
-  textarea: "Área de texto",
+const fieldLabelMap: Record<TemplateFieldType, string> = {
+  texto: "Texto corto",
+  textarea: "Texto largo",
+  email: "Correo electronico",
+  numero: "Numero",
+  fecha: "Fecha",
   select: "Lista desplegable",
   checkbox: "Casillas",
-  radio: "Opciones",
-  date: "Fecha",
+  archivo: "Archivo",
 }
 
 export function TemplatePreview({ template }: { template: FormTemplate }) {
@@ -30,17 +30,19 @@ export function TemplatePreview({ template }: { template: FormTemplate }) {
     )
   }, [])
 
+  const reference = template.id ? `TPL-${String(template.id).padStart(4, "0")}` : "SIN-REF"
+
   return (
     <div className="rounded-[32px] border border-slate-200 bg-white text-slate-900 shadow-[0_25px_70px_-35px_rgba(15,23,42,0.6)] overflow-hidden">
       <div className="bg-slate-900 text-slate-100 px-8 py-6 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-[11px] tracking-[0.6em] uppercase text-slate-300/70">Documento de plantilla</p>
-          <h3 className="text-2xl md:text-3xl font-semibold">{template.name || "Plantilla sin título"}</h3>
-          <p className="text-sm text-slate-300">ERP Service Desk • Oficina de Operaciones</p>
+          <h3 className="text-2xl md:text-3xl font-semibold">{template.name || "Plantilla sin titulo"}</h3>
+          <p className="text-sm text-slate-300">ERP Service Desk / Oficina de Operaciones</p>
         </div>
         <div className="text-right text-xs leading-relaxed">
-          <p className="font-semibold tracking-wide">Referencia: {template.id?.slice(0, 8).toUpperCase() || "—"}</p>
-          <p>{generatedAt || "—"}</p>
+          <p className="font-semibold tracking-wide">Referencia: {reference}</p>
+          <p>{generatedAt || "-"}</p>
         </div>
       </div>
 
@@ -49,8 +51,8 @@ export function TemplatePreview({ template }: { template: FormTemplate }) {
           <h4 className="text-sm font-semibold tracking-widest text-slate-500 mb-4 uppercase">Resumen ejecutivo</h4>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
-              { label: "Descripción", value: template.description || "Sin descripción" },
-              { label: "Categoría", value: template.category || "General" },
+              { label: "Descripcion", value: template.description || "Sin descripcion" },
+              { label: "Servicio", value: template.serviceName || "Sin asignar" },
               { label: "Total de campos", value: orderedFields.length || "0" },
             ].map((meta) => (
               <div key={meta.label} className="rounded-xl border border-slate-200 bg-white/70 px-4 py-3 shadow-inner">
@@ -76,7 +78,7 @@ export function TemplatePreview({ template }: { template: FormTemplate }) {
             <table className="w-full text-sm">
               <thead className="bg-slate-100 text-[11px] uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-4 py-3 font-semibold text-left">Descripción</th>
+                  <th className="px-4 py-3 font-semibold text-left">Descripcion</th>
                   <th className="px-4 py-3 font-semibold text-left">Tipo</th>
                   <th className="px-4 py-3 font-semibold text-left">Obligatorio</th>
                   <th className="px-4 py-3 font-semibold text-left">Placeholder / Opciones</th>
@@ -88,6 +90,7 @@ export function TemplatePreview({ template }: { template: FormTemplate }) {
                     <td className="px-4 py-3">
                       <p className="font-medium text-slate-900">{field.label || "-"}</p>
                       {field.description ? <p className="text-xs text-slate-500">{field.description}</p> : null}
+                      <p className="text-xs text-slate-400 mt-1 font-mono">{field.fieldName}</p>
                     </td>
                     <td className="px-4 py-3 text-slate-700">{fieldLabelMap[field.type]}</td>
                     <td className="px-4 py-3">
@@ -98,17 +101,13 @@ export function TemplatePreview({ template }: { template: FormTemplate }) {
                             : "bg-slate-50 text-slate-500 border border-slate-200"
                         }`}
                       >
-                        {field.required ? "Sí" : "No"}
+                        {field.required ? "Si" : "No"}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {[
-                        "select",
-                        "checkbox",
-                        "radio",
-                      ].includes(field.type)
+                      {field.type === "select" || field.type === "checkbox"
                         ? field.options?.join(", ") || "Sin opciones configuradas"
-                        : field.placeholder || "Sin placeholder"}
+                        : field.placeholder || field.description || "Sin ayuda configurada"}
                     </td>
                   </tr>
                 ))}
@@ -126,16 +125,16 @@ export function TemplatePreview({ template }: { template: FormTemplate }) {
             <div className="space-y-2">
               <h4 className="text-xs font-semibold uppercase tracking-widest text-slate-500">Notas</h4>
               <p>
-                Esta vista previa representa la versión oficial que se compartirá con las áreas solicitantes y con
-                Service Desk. Las modificaciones posteriores deberán pasar por un proceso de aprobación formal.
+                Esta vista previa representa la version oficial que se compartira con las areas solicitantes y con Service
+                Desk. Las modificaciones posteriores deberan pasar por un proceso de aprobacion formal.
               </p>
             </div>
             <div className="space-y-2">
               <h4 className="text-xs font-semibold uppercase tracking-widest text-slate-500">Firmas responsables</h4>
               <div className="flex flex-col gap-2 text-xs">
                 <p>___________________________</p>
-                <p>Coordinación de Servicios</p>
-                <p className="text-slate-400">Fecha: {generatedAt || "—"}</p>
+                <p>Coordinacion de Servicios</p>
+                <p className="text-slate-400">Fecha: {generatedAt || "-"}</p>
               </div>
             </div>
           </div>
