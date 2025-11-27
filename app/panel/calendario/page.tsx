@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Clock, User, Zap } from "lucide-react"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks"
 import { fetchRequests } from "@/lib/api/catalog"
 import type { ApiRequest } from "@/types/api"
 import gsap from "gsap"
@@ -127,10 +127,10 @@ export default function CalendarPage() {
   }, [firstDayIndex, daysInMonth])
 
   const weekDays = useMemo(() => Array.from({ length: 7 }).map((_, i) => {
-      const date = new Date(weekAnchorDate)
-      date.setDate(date.getDate() + i)
-      return date
-    }), [weekAnchorDate])
+    const date = new Date(weekAnchorDate)
+    date.setDate(date.getDate() + i)
+    return date
+  }), [weekAnchorDate])
 
   const dayList = Array.from({ length: daysInMonth }, (_, i) => i + 1)
 
@@ -174,7 +174,7 @@ export default function CalendarPage() {
   }
 
   const monthView = () => (
-    <Card className="border border-blue-500/20 bg-slate-950/40 backdrop-blur-xl p-6">
+    <Card className="border border-slate-200 dark:border-blue-500/20 bg-white dark:bg-slate-950 backdrop-blur-xl p-6 shadow-sm dark:shadow-none">
       <div className="grid grid-cols-7 gap-2 mb-4 text-center text-xs font-semibold text-muted-foreground">
         {["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map((weekday) => (
           <div key={weekday} className="py-2 uppercase tracking-wide">
@@ -203,11 +203,10 @@ export default function CalendarPage() {
                   setShowModal(true)
                 }
               }}
-              className={`h-24 rounded-lg border transition-all text-left px-3 py-2 group ${
-                isActive
-                  ? "border-primary/60 bg-primary/10 shadow-lg shadow-primary/30"
-                  : "border-slate-800/60 hover:border-slate-700/80 hover:bg-slate-900/40"
-              }`}
+              className={`h-24 rounded-lg border transition-all text-left px-3 py-2 group ${isActive
+                ? "border-primary/60 bg-primary/10 shadow-lg shadow-primary/30"
+                : "border-slate-200 dark:border-slate-800/60 hover:border-slate-300 dark:hover:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-900/40"
+                }`}
             >
               <div className="flex items-center gap-2">
                 <span className={`text-sm font-semibold ${isActive ? "text-primary" : "text-foreground"}`}>{cell}</span>
@@ -236,7 +235,7 @@ export default function CalendarPage() {
   )
 
   const weekView = () => (
-    <Card className="border border-blue-500/20 bg-slate-950/40 backdrop-blur-xl p-6 overflow-x-auto">
+    <Card className="border border-slate-200 dark:border-blue-500/20 bg-white dark:bg-slate-950 backdrop-blur-xl p-6 overflow-x-auto shadow-sm dark:shadow-none">
       <div className="flex items-center justify-between mb-4 text-sm text-muted-foreground">
         <span>
           Semana desde{" "}
@@ -307,7 +306,7 @@ export default function CalendarPage() {
     })
 
     return (
-      <Card className="border border-blue-500/20 bg-slate-950/40 backdrop-blur-xl p-6 space-y-4">
+      <Card className="border border-slate-200 dark:border-blue-500/20 bg-white dark:bg-slate-950 backdrop-blur-xl p-6 space-y-4 shadow-sm dark:shadow-none">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-lg font-semibold text-foreground capitalize">{formatted}</h2>
@@ -315,7 +314,7 @@ export default function CalendarPage() {
           </div>
           <div className="flex items-center gap-2">
             <select
-              className="bg-slate-900/70 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+              className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm"
               value={activeDate.getDate()}
               onChange={(event) => handleSelectDay(Number(event.target.value))}
             >
@@ -334,7 +333,7 @@ export default function CalendarPage() {
           )}
 
           {services.map((service) => (
-            <div key={service.id} className="flex items-center justify-between border border-slate-800/60 rounded-lg p-3">
+            <div key={service.id} className="flex items-center justify-between border border-slate-200 dark:border-slate-800/60 rounded-lg p-3 hover:bg-slate-50 dark:hover:bg-slate-900/20 transition-colors">
               <div>
                 <h3 className="text-base font-semibold text-foreground">{service.name}</h3>
                 <div className="text-sm text-muted-foreground flex flex-wrap items-center gap-4 mt-1">
@@ -360,7 +359,7 @@ export default function CalendarPage() {
   }
 
   const miniCalendarView = () => (
-    <Card className="border border-slate-800/70 bg-slate-950/60 backdrop-blur-xl p-4 space-y-4">
+    <Card className="border border-slate-200 dark:border-slate-800/70 bg-white dark:bg-slate-950 backdrop-blur-xl p-4 space-y-4 shadow-sm dark:shadow-none">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground">Mes en curso</p>
@@ -387,9 +386,8 @@ export default function CalendarPage() {
             <button
               key={`mini-cell-${index}`}
               onClick={() => handleSelectDay(cell)}
-              className={`h-8 rounded-full transition ${
-                isActive ? "bg-primary text-primary-foreground" : "text-foreground/70 hover:bg-slate-800/80"
-              }`}
+              className={`h-8 rounded-full transition ${isActive ? "bg-primary text-primary-foreground" : "text-foreground/70 hover:bg-slate-800/80"
+                }`}
             >
               {cell}
             </button>
@@ -413,7 +411,7 @@ export default function CalendarPage() {
                 <strong>{today.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}</strong>
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 bg-slate-900/50 border border-slate-800/60 rounded-xl p-2">
+            <div className="flex flex-wrap gap-2 bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800/60 rounded-xl p-2">
               {(["month", "week", "day"] as ViewMode[]).map((mode) => (
                 <Button
                   key={mode}
@@ -427,11 +425,11 @@ export default function CalendarPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 items-center bg-slate-900/40 border border-slate-800/60 rounded-xl p-4 text-sm">
+          <div className="flex flex-wrap gap-3 items-center bg-slate-100 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/60 rounded-xl p-4 text-sm">
             <label className="flex flex-col text-muted-foreground">
               Año
               <select
-                className="mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5"
+                className="mt-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5"
                 value={currentYear}
                 onChange={(event) => handleYearChange(Number(event.target.value))}
               >
@@ -446,7 +444,7 @@ export default function CalendarPage() {
             <label className="flex flex-col text-muted-foreground">
               Mes
               <select
-                className="mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5"
+                className="mt-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5"
                 value={currentMonth}
                 onChange={(event) => handleMonthChange(Number(event.target.value))}
               >
@@ -461,7 +459,7 @@ export default function CalendarPage() {
             <label className="flex flex-col text-muted-foreground">
               Día
               <select
-                className="mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5"
+                className="mt-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5"
                 value={activeDate.getDate()}
                 onChange={(event) => handleSelectDay(Number(event.target.value))}
               >
@@ -496,13 +494,13 @@ export default function CalendarPage() {
 
       <div className="hidden lg:block space-y-4">
         {miniCalendarView()}
-        <Card className="border border-slate-800/60 bg-slate-950/60 backdrop-blur-xl p-4 space-y-2">
+        <Card className="border border-slate-200 dark:border-slate-800/60 bg-white dark:bg-slate-950 backdrop-blur-xl p-4 space-y-2 shadow-sm dark:shadow-none">
           <h3 className="text-sm font-semibold text-foreground">Selección semanal</h3>
           <p className="text-xs text-muted-foreground">
             Elige un día para iniciar la semana y se incluirán automáticamente los 6 días siguientes.
           </p>
           <select
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm"
+            className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm"
             value={getISODate(weekAnchorDate)}
             onChange={(event) => setWeekAnchorDate(new Date(event.target.value))}
           >

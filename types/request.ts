@@ -14,4 +14,6 @@ export interface ServiceRequestSummary {
   slaName?: string | null
   slaResponseMinutes?: number | null
   slaResolutionMinutes?: number | null
+  /** Descripción de la solicitud (del form_payload) */
+  description?: string | null
 }

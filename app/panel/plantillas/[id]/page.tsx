@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { FormFieldBuilder } from "@/components/forms/form-field-builder"
 import { TemplatePreview } from "@/components/forms/template-preview"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks"
 import {
   fetchServices,
   fetchTemplate,

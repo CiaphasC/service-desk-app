@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { LightEffectsProvider } from "@/components/providers/light-effects-provider"
 import { ThemeProvider } from "@/components/providers/theme-provider"
+import { AuthProvider } from "@/contexts/auth-context"
 import "./globals.css"
 
 const _geist = Geist({ subsets: ["latin"] })
@@ -30,7 +31,9 @@ export default function RootLayout({
           storageKey="erp-theme-v2"
           disableTransitionOnChange
         >
-          <LightEffectsProvider>{children}</LightEffectsProvider>
+          <LightEffectsProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </LightEffectsProvider>
         </ThemeProvider>
         <Analytics />
       </body>

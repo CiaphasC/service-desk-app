@@ -17,6 +17,7 @@ class ServiceRequestResource extends JsonResource
         return [
             'id' => $this->id,
             'code' => $this->code,
+            'service_id' => $this->service_id,
             'service' => ServiceResource::make($this->whenLoaded('service')),
             'requester' => UserResource::make($this->whenLoaded('requester')),
             'template_id' => $this->template_id,

@@ -9,8 +9,78 @@ import type {
   ApiSubcategory,
   ApiTemplate,
   ApiTemplateField,
+  ApiUser,
   PaginatedResponse,
 } from '@/types/api'
+
+// ============================================================================
+// USUARIOS
+// ============================================================================
+
+/**
+ * Obtiene lista paginada de usuarios
+ * @param params - Filtros: role, active, search, per_page
+ */
+export async function fetchUsers(params: Record<string, string | number | boolean> = {}) {
+  return apiFetch<PaginatedResponse<ApiUser>>('users', { searchParams: params })
+}
+
+/**
+ * Payload para crear/actualizar usuarios
+ */
+export interface UserPayload {
+  username: string
+  email: string
+  password?: string
+  full_name: string
+  role: 'Administrador' | 'Usuario'
+  active?: boolean
+}
+
+/**
+ * Crea un nuevo usuario
+ * @param payload - Datos del usuario
+ */
+export async function createUser(payload: UserPayload) {
+  return apiFetch<ApiUser>('users', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/**
+ * Actualiza un usuario existente
+ * @param id - ID del usuario
+ * @param payload - Datos a actualizar (password es opcional)
+ */
+export async function updateUser(id: number, payload: Partial<UserPayload>) {
+  return apiFetch<ApiUser>(`users/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+/**
+ * Elimina un usuario
+ * @param id - ID del usuario
+ */
+export async function deleteUser(id: number) {
+  await apiFetch<void>(`users/${id}`, { method: 'DELETE' })
+}
+
+/**
+ * Activa/desactiva un usuario
+ * @param id - ID del usuario
+ */
+export async function toggleUserActive(id: number) {
+  return apiFetch<ApiUser>(`users/${id}/toggle-active`, {
+    method: 'PATCH',
+  })
+}
+
+// ============================================================================
+// CATEGORÍAS
+// ============================================================================
 
 export async function fetchCategories(params: Record<string, string | number | boolean> = {}) {
   return apiFetch<PaginatedResponse<ApiCategory>>('categories', {

@@ -34,7 +34,7 @@ return new class extends Migration
             $table->enum('priority', ['Baja', 'Media', 'Alta', 'Crítica'])->default('Media');
             $table->enum('status', ['Borrador', 'Publicado', 'Inactivo'])->default('Borrador');
             $table->text('keywords')->nullable();
-            $table->json('metadata')->nullable();
+            $table->text('metadata')->nullable()->comment('JSON formatted data');
             $table->timestamp('published_at')->nullable();
             $table->foreignId('created_by_id')
                 ->nullable()
@@ -46,7 +46,9 @@ return new class extends Migration
                 ->nullOnDelete();
             $table->timestamps();
 
-            $table->fullText('keywords');
+            // FULLTEXT index removed for MySQL 5.5 compatibility
+            // Use regular index instead
+            $table->index('keywords');
         });
     }
 

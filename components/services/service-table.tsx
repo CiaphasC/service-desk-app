@@ -10,9 +10,11 @@ interface ServiceTableProps {
   services: Service[]
   onEdit: (service: Service) => void
   onDelete: (id: number) => void
+  /** Si es false, oculta la columna de acciones (para usuarios no admin) */
+  showActions?: boolean
 }
 
-export function ServiceTable({ services, onEdit, onDelete }: ServiceTableProps) {
+export function ServiceTable({ services, onEdit, onDelete, showActions = true }: ServiceTableProps) {
   if (services.length === 0) {
     return (
       <Card className="border border-primary/20 bg-gradient-to-br from-card to-card/50 backdrop-blur-xl p-12">
@@ -48,9 +50,11 @@ export function ServiceTable({ services, onEdit, onDelete }: ServiceTableProps) 
               <th className="hidden lg:table-cell px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-muted-foreground">
                 SLA
               </th>
-              <th className="px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-muted-foreground">
-                Acciones
-              </th>
+              {showActions && (
+                <th className="px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-muted-foreground">
+                  Acciones
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -102,28 +106,30 @@ export function ServiceTable({ services, onEdit, onDelete }: ServiceTableProps) 
                 <td className="hidden lg:table-cell px-3 md:px-6 py-3 md:py-4 text-xs md:text-sm text-muted-foreground">
                   {service.sla}
                 </td>
-                <td className="px-3 md:px-6 py-3 md:py-4">
-                  <div className="flex items-center gap-1">
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => onEdit(service)}
-                      className="p-1.5 md:p-2 text-muted-foreground hover:text-primary transition"
-                      title="Editar"
-                    >
-                      <Edit2 className="w-3 h-3 md:w-4 md:h-4" />
-                    </motion.button>
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => onDelete(service.id)}
-                      className="p-1.5 md:p-2 text-muted-foreground hover:text-destructive transition"
-                      title="Eliminar"
-                    >
-                      <Trash2 className="w-3 h-3 md:w-4 md:h-4" />
-                    </motion.button>
-                  </div>
-                </td>
+                {showActions && (
+                  <td className="px-3 md:px-6 py-3 md:py-4">
+                    <div className="flex items-center gap-1">
+                      <motion.button
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => onEdit(service)}
+                        className="p-1.5 md:p-2 text-muted-foreground hover:text-primary transition"
+                        title="Editar"
+                      >
+                        <Edit2 className="w-3 h-3 md:w-4 md:h-4" />
+                      </motion.button>
+                      <motion.button
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => onDelete(service.id)}
+                        className="p-1.5 md:p-2 text-muted-foreground hover:text-destructive transition"
+                        title="Eliminar"
+                      >
+                        <Trash2 className="w-3 h-3 md:w-4 md:h-4" />
+                      </motion.button>
+                    </div>
+                  </td>
+                )}
               </motion.tr>
             ))}
           </tbody>

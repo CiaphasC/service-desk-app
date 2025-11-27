@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('description', 255)->nullable();
             $table->string('affected_table', 100)->nullable();
             $table->unsignedBigInteger('affected_id')->nullable();
-            $table->json('changes')->nullable();
+            $table->text('changes')->nullable()->comment('JSON formatted data');
             $table->string('ip_address', 45)->nullable();
             $table->string('user_agent')->nullable();
             $table->timestamps();

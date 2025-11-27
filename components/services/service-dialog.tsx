@@ -346,4 +346,49 @@ export function ServiceDialog({ service, categories, slas, loadSubcategories, on
             </div>
           </div>
 
-  Need truncate due to length? continue:
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-2">
+                SLA
+                <span className="text-destructive ml-1">*</span>
+              </label>
+              <select
+                value={formData.slaId}
+                onChange={(e) => setFormData((prev) => ({ ...prev, slaId: e.target.value }))}
+                className={`w-full px-3 py-2 bg-secondary/50 border border-primary/20 rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 ${
+                  errors.slaId ? "border-destructive" : ""
+                }`}
+              >
+                <option value="">Selecciona un SLA</option>
+                {slas.map((sla) => (
+                  <option key={sla.id} value={sla.id}>
+                    {sla.name}
+                  </option>
+                ))}
+              </select>
+              {errors.slaId && <p className="text-destructive text-sm mt-1">{errors.slaId}</p>}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-border/50">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Guardando...
+                </>
+              ) : service ? (
+                "Actualizar servicio"
+              ) : (
+                "Crear servicio"
+              )}
+            </Button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  )
+}

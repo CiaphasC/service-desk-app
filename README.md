@@ -76,11 +76,6 @@ Sistema integral de gestión de servicios (Service Desk) construido con Next.js 
 
 ### Instalación Rápida
 
-#### 1. Clonar el repositorio
-```bash
-git clone https://github.com/CiaphasC/Helix-Service-Desk-Suite.git
-cd Helix-Service-Desk-Suite
-```
 
 #### 2. Instalar y configurar el Backend
 
@@ -331,14 +326,3 @@ El backend vive en `backend/` y expone una API REST con Laravel 12 + MySQL.
    php artisan serve --host=0.0.0.0 --port=8000
    ```
 
-## Integración Frontend ↔ Backend
-
-Configura `NEXT_PUBLIC_API_URL` en `.env.local` (usa `.env.example` como guía) para que Next.js consuma la API (`http://localhost:8000/api` por defecto).
-
-- La pantalla de autenticación ahora usa `lib/api/auth.ts` para crear/iniciar sesión y almacena el token.
-- `app/servicios/page.tsx` consume `fetchPublicServices` y `fetchCategories` para pintar el catálogo real.
-- Utilidades adicionales (`lib/api/catalog.ts`) exponen CRUD de categorías, servicios, SLAs y plantillas.
-
-Siguientes pasos recomendados: conectar el resto del panel a estas utilidades y manejar toasts/errores globales.
-
-Credenciales iniciales del seed: **admin@helix.local / Secret#123** (rol Administrador).

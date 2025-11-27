@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+backend/vendor/
 
 # next.js
 /.next/
@@ -18,6 +19,7 @@ yarn-error.log*
 
 # env files
 .env*
+backend/.env*
 
 # vercel
 .vercel
@@ -25,3 +27,31 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Laravel
+backend/storage/logs/
+backend/storage/framework/cache/
+backend/storage/framework/sessions/
+backend/storage/framework/views/
+backend/bootstrap/cache/
+
+# Logs
+*.log
+
+# Database
+*.sqlite
+*.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp

@@ -2,7 +2,7 @@
 
 
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 
 import Link from "next/link"
 
@@ -28,6 +28,8 @@ import gsap from "gsap"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 
+import { useAuth } from "@/contexts/auth-context"
+
 
 
 interface MenuItem {
@@ -40,11 +42,14 @@ interface MenuItem {
 
   matchChildren?: boolean
 
+  /** Si es true, solo se muestra a administradores */
+  adminOnly?: boolean
+
 }
 
 
 
-const menuItems: MenuItem[] = [
+const allMenuItems: MenuItem[] = [
   {
     label: "Inicio",
     href: "/panel",
@@ -75,6 +80,7 @@ const menuItems: MenuItem[] = [
     label: "SLA",
     href: "/panel/sla",
     icon: BarChart3,
+    adminOnly: true,
   },
   {
     label: "Calendario",
@@ -85,11 +91,13 @@ const menuItems: MenuItem[] = [
     label: "Usuarios",
     href: "/panel/usuarios",
     icon: Users,
+    adminOnly: true,
   },
   {
     label: "Auditoría",
     href: "/panel/auditoria",
     icon: BookMarked,
+    adminOnly: true,
   },
 ]
 
@@ -102,6 +110,8 @@ export function AdminSidebar() {
 
   const isMobile = useIsMobile()
 
+  const { isAdmin } = useAuth()
+
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const [hasMounted, setHasMounted] = useState(false)
@@ -111,6 +121,11 @@ export function AdminSidebar() {
   const logoRef = useRef<HTMLDivElement>(null)
 
   const navItemsRef = useRef<(HTMLAnchorElement | null)[]>([])
+
+  // Filtrar menús según el rol del usuario
+  const menuItems = useMemo(() => {
+    return allMenuItems.filter((item) => !item.adminOnly || isAdmin)
+  }, [isAdmin])
 
   useEffect(() => {
 
@@ -338,21 +353,25 @@ export function AdminSidebar() {
 
   }, [pathname, isMobile, hasMounted])
 
-
-
-  const sidebarVisible = hasMounted ? !isMobile || drawerOpen : true
-
+  // En móvil: el sidebar se muestra solo si drawerOpen es true
+  // En desktop: siempre visible
+  // Antes de montar: oculto en móvil para evitar flash
+  const sidebarVisible = hasMounted ? (!isMobile || drawerOpen) : false
   const mobileOverlayActive = hasMounted && isMobile && drawerOpen
 
-
+  // Cerrar el drawer cuando se hace clic en el botón X
+  const handleToggleDrawer = () => {
+    setDrawerOpen((prev) => !prev)
+  }
 
   return (
 
     <>
 
+      {/* Botón hamburguesa - solo visible en móvil */}
       <button
 
-        onClick={() => setDrawerOpen((prev) => !prev)}
+        onClick={handleToggleDrawer}
 
         className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary transition-colors"
 
@@ -362,8 +381,7 @@ export function AdminSidebar() {
 
       </button>
 
-
-
+      {/* Overlay oscuro - solo en móvil cuando está abierto */}
       <div
 
         onClick={() => setDrawerOpen(false)}
@@ -378,8 +396,7 @@ export function AdminSidebar() {
 
       />
 
-
-
+      {/* Sidebar */}
       <aside
 
         ref={sidebarRef}
@@ -388,13 +405,14 @@ export function AdminSidebar() {
 
           "fixed md:relative left-0 top-0 h-screen w-64 z-40 md:z-auto flex flex-col overflow-y-auto transition-transform duration-300 ease-in-out",
 
-          "-translate-x-full md:translate-x-0",
-
-          sidebarVisible && "translate-x-0",
-
           "bg-gradient-to-br from-card via-card to-card/80 border-r border-border/50 backdrop-blur-xl",
 
           "md:bg-card md:border-r md:border-border",
+          // En móvil: oculto por defecto, visible solo si sidebarVisible
+          // En desktop: siempre visible (md:translate-x-0)
+          isMobile
+            ? (sidebarVisible ? "translate-x-0" : "-translate-x-full")
+            : "translate-x-0",
 
         )}
 

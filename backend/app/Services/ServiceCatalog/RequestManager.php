@@ -16,6 +16,8 @@ class RequestManager
             ->with(['service', 'requester'])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['service_id'] ?? null, fn ($query, $serviceId) => $query->where('service_id', $serviceId))
+            // Filtro por solicitante (usuarios solo ven sus propias solicitudes)
+            ->when($filters['requester_id'] ?? null, fn ($query, $requesterId) => $query->where('user_id', $requesterId))
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where('code', 'like', "%{$search}%");
             })

@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('field_name', 100);
             $table->string('label', 150);
             $table->enum('type', ['texto', 'textarea', 'email', 'numero', 'fecha', 'select', 'checkbox', 'archivo']);
-            $table->json('options')->nullable();
+            $table->text('options')->nullable()->comment('JSON formatted data');
             $table->boolean('required')->default(false);
             $table->string('validation_pattern')->nullable();
             $table->string('error_message')->nullable();
@@ -28,7 +28,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('order')->default(0);
             $table->timestamps();
 
-            $table->unique(['template_id', 'field_name']);
+            $table->unique(['template_id', 'field_name'], 'campos_tpl_unique');
         });
     }
 

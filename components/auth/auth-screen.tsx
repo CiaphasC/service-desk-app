@@ -11,6 +11,7 @@ import gsap from "gsap"
 import { useLightEffects } from "@/components/providers/light-effects-provider"
 import { useAuthAnimation } from "@/hooks/use-auth-animation"
 import { login as apiLogin, register as apiRegister } from "@/lib/api/auth"
+import { useAuth } from "@/contexts/auth-context"
 
 type AuthMode = "login" | "register"
 
@@ -21,12 +22,13 @@ interface AuthScreenProps {
 export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
   const router = useRouter()
   const { setEffect } = useLightEffects()
+  const { refreshUser } = useAuth()
 
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [playEntrance, setPlayEntrance] = useState(true)
 
-  const [loginForm, setLoginForm] = useState({ email: "devmaster.learning@gmail.com", password: "" })
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" })
   const [loginShowPassword, setLoginShowPassword] = useState(false)
   const [loginLoading, setLoginLoading] = useState(false)
 
@@ -41,6 +43,7 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
   const [registerLoading, setRegisterLoading] = useState(false)
   const [selectedRole, setSelectedRole] = useState<"admin" | "user">("user")
   const [authError, setAuthError] = useState<string | null>(null)
+  const [registrationSuccess, setRegistrationSuccess] = useState(false)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const floatingElementsRef = useRef<HTMLDivElement>(null)
@@ -180,6 +183,43 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
     playEntrance,
   })
 
+  const playSuccessAnimation = useCallback(
+    (cardRef: React.RefObject<HTMLDivElement | null>, buttonRef: React.RefObject<HTMLButtonElement | null>, onComplete: () => void) => {
+      const card = cardRef.current
+      const button = buttonRef.current
+      if (!card) {
+        onComplete()
+        return
+      }
+
+      const tl = gsap.timeline({
+        onComplete,
+      })
+
+      if (button) {
+        tl.to(button, {
+          scale: 1.05,
+          duration: 0.15,
+          ease: "power2.out",
+        })
+        tl.to(button, {
+          scale: 1,
+          duration: 0.1,
+          ease: "power2.in",
+        })
+      }
+
+      tl.to(card, {
+        scale: 0.95,
+        opacity: 0,
+        filter: "blur(10px)",
+        duration: 0.4,
+        ease: "power2.inOut",
+      })
+    },
+    [],
+  )
+
   const switchMode = useCallback(
     (nextMode: AuthMode) => {
       if (nextMode === mode || isTransitioning) return
@@ -269,13 +309,15 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
           password: loginForm.password,
           remember: true,
         })
+        // Refrescar el usuario en el contexto antes de navegar
+        await refreshUser()
         playSuccessAnimation(loginCardRef, loginButtonRef, () => router.push("/panel"))
       } catch (error) {
         setAuthError(error instanceof Error ? error.message : "No pudimos iniciar sesión. Intenta nuevamente.")
         setLoginLoading(false)
       }
     },
-    [killBaseAnimations, loginForm.email, loginForm.password, playSuccessAnimation, router],
+    [killBaseAnimations, loginForm.email, loginForm.password, playSuccessAnimation, router, refreshUser],
   )
 
   const handleRegisterSubmit = useCallback(
@@ -291,10 +333,16 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
       setAuthError(null)
       setRegisterLoading(true)
 
-      const derivedUsername =
-        registerForm.email.split("@")[0]?.replace(/[^a-zA-Z0-9]/g, "") ||
-        registerForm.name.replace(/\s+/g, "").toLowerCase() ||
-        `usuario${Date.now()}`
+      // Generar username basado en el nombre del usuario
+      // Ej: "Juan Pérez" -> "juan.perez" o "juanperez_x7k2" si hay conflicto
+      const baseUsername = registerForm.name
+        .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Quitar acentos
+        .replace(/\s+/g, ".") // Espacios por puntos
+        .replace(/[^a-z0-9.]/g, "") // Solo letras, números y puntos
+        || "usuario"
+      const uniqueSuffix = Math.random().toString(36).substring(2, 6)
+      const derivedUsername = `${baseUsername}_${uniqueSuffix}`
 
       try {
         await apiRegister({
@@ -305,14 +353,15 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
           password_confirmation: registerForm.confirmPassword,
           role: selectedRole === "admin" ? "Administrador" : "Usuario",
         })
-
-        playSuccessAnimation(registerCardRef, registerButtonRef, () => router.push("/panel"))
+        // Mostrar mensaje de éxito - usuario queda pendiente de activación
+        setRegistrationSuccess(true)
+        setRegisterLoading(false)
       } catch (error) {
         setAuthError(error instanceof Error ? error.message : "No pudimos completar el registro.")
         setRegisterLoading(false)
       }
     },
-    [killBaseAnimations, playSuccessAnimation, registerForm, router, selectedRole],
+    [killBaseAnimations, registerForm, selectedRole],
   )
 
 
@@ -480,6 +529,39 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
           >
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-blue-500/20 via-purple-500/10 to-blue-500/20 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
             <div className="relative p-6 sm:p-8 md:p-10">
+              {registrationSuccess ? (
+                /* Mensaje de registro exitoso */
+                <div className="text-center py-8">
+                  <div className="mb-6 inline-flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-green-500/20 to-emerald-500/20 border-2 border-green-500/30">
+                    <svg className="w-10 h-10 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                  <h2 className="mb-3 text-2xl font-bold text-transparent bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text">
+                    ¡Registro exitoso!
+                  </h2>
+                  <p className="text-slate-400 mb-6 max-w-sm mx-auto">
+                    Tu cuenta ha sido creada correctamente. Un administrador debe activar tu cuenta antes de que puedas iniciar sesión.
+                  </p>
+                  <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 mb-6">
+                    <p className="text-sm text-blue-300">
+                      <span className="font-semibold">📧 Te notificaremos</span> cuando tu cuenta esté activa.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => {
+                      setRegistrationSuccess(false)
+                      setRegisterForm({ name: "", email: "", password: "", confirmPassword: "" })
+                      switchMode("login")
+                      updateAuthQuery("login")
+                    }}
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500"
+                  >
+                    Ir a iniciar sesión
+                  </Button>
+                </div>
+              ) : (
+              <>
               <div className="mb-6 text-center">
                 <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-purple-500 shadow-lg shadow-blue-500/50">
                   <span className="text-2xl">✨</span>
@@ -650,6 +732,8 @@ export function AuthScreen({ initialMode = "login" }: AuthScreenProps) {
                   </button>
                 </p>
               </div>
+              </>
+              )}
             </div>
           </Card>
         </div>

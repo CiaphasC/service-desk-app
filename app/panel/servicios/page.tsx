@@ -1,16 +1,17 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, useOptimistic } from "react"
 import type { ElementType } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
-import { Plus, Search, Clock, Grid3x3, List } from "lucide-react"
+import { Plus, Search, Clock, Grid3x3, List, Loader2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { ServiceDialog, type ServiceFormValues } from "@/components/services/service-dialog"
 import { ServiceTable } from "@/components/services/service-table"
 import { ServiceCards } from "@/components/services/service-cards"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks"
+import { useAuth } from "@/contexts/auth-context"
 import {
   fetchServices,
   fetchCategories,
@@ -30,8 +31,28 @@ type Option = { id: number; name: string }
 const VIEW_TOGGLE_BREAKPOINT = 1280
 const STATUS_FILTERS: Array<"all" | ServiceStatus> = ["all", "Publicado", "Borrador", "Inactivo"]
 
+// React 19: Optimistic reducer for services
+type OptimisticAction =
+  | { type: "add"; service: Service }
+  | { type: "update"; service: Service }
+  | { type: "delete"; id: number }
+
+function servicesReducer(state: Service[], action: OptimisticAction): Service[] {
+  switch (action.type) {
+    case "add":
+      return [...state, action.service]
+    case "update":
+      return state.map((s) => (s.id === action.service.id ? action.service : s))
+    case "delete":
+      return state.filter((s) => s.id !== action.id)
+    default:
+      return state
+  }
+}
+
 export default function ServicesPage() {
   const { toast } = useToast()
+  const { isAdmin } = useAuth()
 
   const [services, setServices] = useState<Service[]>([])
   const [searchTerm, setSearchTerm] = useState("")
@@ -45,6 +66,12 @@ export default function ServicesPage() {
   const [categories, setCategories] = useState<Option[]>([])
   const [slas, setSlas] = useState<Option[]>([])
   const subcategoriesCache = useRef<Record<number, Option[]>>({})
+
+  // React 19: useTransition for non-blocking async operations
+  const [isPending, startTransition] = useTransition()
+  
+  // React 19: useOptimistic for instant UI feedback
+  const [optimisticServices, addOptimistic] = useOptimistic(services, servicesReducer)
 
   const loadInitialData = useCallback(async () => {
     setIsLoading(true)
@@ -106,7 +133,7 @@ export default function ServicesPage() {
   }, [toast])
 
   const filteredServices = useMemo(() => {
-    return services.filter((service) => {
+    return optimisticServices.filter((service) => {
       const matchesSearch =
         service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         service.description.toLowerCase().includes(searchTerm.toLowerCase())
@@ -114,13 +141,13 @@ export default function ServicesPage() {
       const matchesStatus = filterStatus === "all" || service.status === filterStatus
       return matchesSearch && matchesCategory && matchesStatus
     })
-  }, [filterCategory, filterStatus, searchTerm, services])
+  }, [filterCategory, filterStatus, searchTerm, optimisticServices])
 
-  const categoriesFilterOptions = useMemo(() => ["all", ...new Set(services.map((service) => service.category))], [services])
+  const categoriesFilterOptions = useMemo(() => ["all", ...new Set(optimisticServices.map((service) => service.category))], [optimisticServices])
 
-  const totalServices = services.length
-  const activeServices = services.filter((service) => service.status === "Publicado").length
-  const highPriorityServices = services.filter((service) => service.priority === "Alta" || service.priority === "Crítica").length
+  const totalServices = optimisticServices.length
+  const activeServices = optimisticServices.filter((service) => service.status === "Publicado").length
+  const highPriorityServices = optimisticServices.filter((service) => service.priority === "Alta" || service.priority === "Crítica").length
   const effectiveViewMode = isCompactView ? "cards" : viewMode
 
   const handleAddService = () => {
@@ -133,17 +160,22 @@ export default function ServicesPage() {
     setDialogOpen(true)
   }
 
-  const handleDeleteService = async (id: number) => {
-    try {
-      await deleteServiceRecord(id)
-      toast({ description: "Servicio eliminado correctamente." })
-      await loadInitialData()
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        description: error instanceof Error ? error.message : "No pudimos eliminar el servicio.",
-      })
-    }
+  const handleDeleteService = (id: number) => {
+    // React 19: Optimistic delete with transition
+    startTransition(async () => {
+      addOptimistic({ type: "delete", id })
+      try {
+        await deleteServiceRecord(id)
+        toast({ description: "Servicio eliminado correctamente." })
+        await loadInitialData()
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          description: error instanceof Error ? error.message : "No pudimos eliminar el servicio.",
+        })
+        await loadInitialData()
+      }
+    })
   }
 
   const handleSaveService = async (values: ServiceFormValues) => {
@@ -160,32 +192,53 @@ export default function ServicesPage() {
       metadata: { channel: "portal" },
     }
 
-    try {
-      if (selectedService) {
-        await updateServiceRecord(selectedService.id, payload)
-        toast({ description: "Servicio actualizado correctamente." })
-      } else {
-        await createServiceRecord(payload)
-        toast({ description: "Servicio creado correctamente." })
+    // React 19: Optimistic save with transition
+    startTransition(async () => {
+      try {
+        if (selectedService) {
+          const categoryName = categories.find((c) => c.id === values.categoryId)?.name ?? selectedService.category
+          addOptimistic({
+            type: "update",
+            service: { ...selectedService, ...values, category: categoryName },
+          })
+          await updateServiceRecord(selectedService.id, payload)
+          toast({ description: "Servicio actualizado correctamente." })
+        } else {
+          const categoryName = categories.find((c) => c.id === values.categoryId)?.name ?? "Sin categoría"
+          const tempService: Service = {
+            id: -Date.now(),
+            code: values.code,
+            name: values.name,
+            description: values.description,
+            category: categoryName,
+            priority: values.priority,
+            status: values.status,
+            sla: slas.find((s) => s.id === values.slaId)?.name ?? "Sin SLA",
+            keywords: values.keywords ?? null,
+            createdAt: new Date().toISOString(),
+          }
+          addOptimistic({ type: "add", service: tempService })
+          await createServiceRecord(payload)
+          toast({ description: "Servicio creado correctamente." })
+        }
+        await loadInitialData()
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          description: error instanceof Error ? error.message : "No pudimos guardar el servicio.",
+        })
+        await loadInitialData()
+        throw error
       }
-      await loadInitialData()
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        description: error instanceof Error ? error.message : "No pudimos guardar el servicio.",
-      })
-      throw error
-    }
+    })
   }
 
   if (isLoading) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <div className="flex flex-col gap-4 text-center">
-          <div className="flex items-center justify-center gap-3 text-muted-foreground">
-            <Clock className="w-5 h-5 animate-spin" />
-            <span>Cargando servicios del catálogo…</span>
-          </div>
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground mx-auto" />
+          <span className="text-muted-foreground">Cargando servicios del catálogo…</span>
         </div>
       </div>
     )
@@ -193,6 +246,15 @@ export default function ServicesPage() {
 
   return (
     <div className="p-6 md:p-8 space-y-6">
+      {/* React 19: Pending indicator for transitions */}
+      {isPending && (
+        <div className="fixed top-4 right-4 z-50">
+          <div className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-2 rounded-lg shadow-lg">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span className="text-sm font-medium">Guardando...</span>
+          </div>
+        </div>
+      )}
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
           <div>
@@ -201,15 +263,17 @@ export default function ServicesPage() {
             <p className="text-muted-foreground mt-1">Administra los servicios, SLA y niveles de prioridad publicados.</p>
           </div>
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-            <Button
-              onClick={handleAddService}
-              disabled={categories.length === 0 || slas.length === 0}
-              className="bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2 w-full md:w-auto disabled:opacity-60"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Nuevo servicio</span>
-              <span className="sm:hidden">Nuevo</span>
-            </Button>
+            {isAdmin && (
+              <Button
+                onClick={handleAddService}
+                disabled={categories.length === 0 || slas.length === 0 || isPending}
+                className="bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2 w-full md:w-auto disabled:opacity-60"
+              >
+                <Plus className="w-4 h-4" />
+                <span className="hidden sm:inline">Nuevo servicio</span>
+                <span className="sm:hidden">Nuevo</span>
+              </Button>
+            )}
           </motion.div>
         </div>
       </motion.div>
@@ -285,9 +349,9 @@ export default function ServicesPage() {
 
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2 }}>
         {effectiveViewMode === "table" ? (
-          <ServiceTable services={filteredServices} onEdit={handleEditService} onDelete={handleDeleteService} />
+          <ServiceTable services={filteredServices} onEdit={handleEditService} onDelete={handleDeleteService} showActions={isAdmin} />
         ) : (
-          <ServiceCards services={filteredServices} onEdit={handleEditService} onDelete={handleDeleteService} />
+          <ServiceCards services={filteredServices} onEdit={handleEditService} onDelete={handleDeleteService} showActions={isAdmin} />
         )}
       </motion.div>
 

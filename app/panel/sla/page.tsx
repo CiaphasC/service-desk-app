@@ -1,14 +1,14 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, useTransition, useOptimistic } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Plus, Search, Edit2, Trash2, Grid3x3, List } from "lucide-react"
+import { Plus, Search, Edit2, Trash2, Grid3x3, List, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { SLADialog, type SlaFormValues } from "@/components/categories/sla-dialog"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks"
 import type { SLA } from "@/types/sla"
 import type { ApiSla } from "@/types/api"
 import { createSlaRecord, updateSlaRecord, deleteSlaRecord, fetchSlas, type SlaRequestPayload } from "@/lib/api/catalog"
@@ -16,6 +16,25 @@ import { cn } from "@/lib/utils"
 
 const VIEW_TOGGLE_BREAKPOINT = 1280
 const PRIORITY_FILTERS: Array<"all" | "critical" | "standard" | "extended"> = ["all", "critical", "standard", "extended"]
+
+// React 19: Optimistic reducer
+type OptimisticAction =
+  | { type: "add"; sla: SLA }
+  | { type: "update"; sla: SLA }
+  | { type: "delete"; id: number }
+
+function slasReducer(state: SLA[], action: OptimisticAction): SLA[] {
+  switch (action.type) {
+    case "add":
+      return [...state, action.sla]
+    case "update":
+      return state.map((s) => (s.id === action.sla.id ? action.sla : s))
+    case "delete":
+      return state.filter((s) => s.id !== action.id)
+    default:
+      return state
+  }
+}
 
 export default function SLAPage() {
   const { toast } = useToast()
@@ -27,6 +46,12 @@ export default function SLAPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [viewMode, setViewMode] = useState<"table" | "cards">("table")
   const [isCompactView, setIsCompactView] = useState(false)
+
+  // React 19: useTransition for non-blocking mutations
+  const [isPending, startTransition] = useTransition()
+  
+  // React 19: useOptimistic for instant UI updates
+  const [optimisticSlas, addOptimistic] = useOptimistic(slas, slasReducer)
 
   const loadData = useCallback(async () => {
     setIsLoading(true)
@@ -62,7 +87,7 @@ export default function SLAPage() {
   }, [])
 
   const filteredSLAs = useMemo(() => {
-    return slas.filter((sla) => {
+    return optimisticSlas.filter((sla) => {
       const matchesSearch =
         sla.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (sla.description ?? "").toLowerCase().includes(searchTerm.toLowerCase())
@@ -70,7 +95,7 @@ export default function SLAPage() {
       const matchesSeverity = filterSeverity === "all" || severity === filterSeverity
       return matchesSearch && matchesSeverity
     })
-  }, [filterSeverity, searchTerm, slas])
+  }, [filterSeverity, searchTerm, optimisticSlas])
 
   const handleAddSLA = () => {
     setSelectedSLA(null)
@@ -82,17 +107,21 @@ export default function SLAPage() {
     setDialogOpen(true)
   }
 
-  const handleDeleteSLA = async (id: number) => {
-    try {
-      await deleteSlaRecord(id)
-      toast({ description: "SLA eliminado correctamente." })
-      await loadData()
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        description: error instanceof Error ? error.message : "No pudimos eliminar el SLA.",
-      })
-    }
+  const handleDeleteSLA = (id: number) => {
+    startTransition(async () => {
+      addOptimistic({ type: "delete", id })
+      try {
+        await deleteSlaRecord(id)
+        toast({ description: "SLA eliminado correctamente." })
+        await loadData()
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          description: error instanceof Error ? error.message : "No pudimos eliminar el SLA.",
+        })
+        await loadData()
+      }
+    })
   }
 
   const handleSaveSLA = async (data: SlaFormValues) => {
@@ -105,28 +134,47 @@ export default function SLAPage() {
       active: true,
     }
 
-    try {
-      if (selectedSLA) {
-        await updateSlaRecord(selectedSLA.id, payload)
-        toast({ description: "SLA actualizado correctamente." })
-      } else {
-        await createSlaRecord(payload)
-        toast({ description: "SLA creado correctamente." })
+    // React 19: Wrap in transition for optimistic update
+    startTransition(async () => {
+      try {
+        if (selectedSLA) {
+          addOptimistic({
+            type: "update",
+            sla: { ...selectedSLA, ...data },
+          })
+          await updateSlaRecord(selectedSLA.id, payload)
+          toast({ description: "SLA actualizado correctamente." })
+        } else {
+          const tempSla: SLA = {
+            id: -Date.now(),
+            name: data.name,
+            description: data.description ?? null,
+            responseTime: data.responseTime,
+            resolutionTime: data.resolutionTime,
+            pauseConditions: data.pauseConditions ?? null,
+            active: true,
+            createdAt: new Date(),
+          }
+          addOptimistic({ type: "add", sla: tempSla })
+          await createSlaRecord(payload)
+          toast({ description: "SLA creado correctamente." })
+        }
+        await loadData()
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          description: error instanceof Error ? error.message : "No pudimos guardar el SLA.",
+        })
+        await loadData()
+        throw error
       }
-      await loadData()
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        description: error instanceof Error ? error.message : "No pudimos guardar el SLA.",
-      })
-      throw error
-    }
+    })
   }
 
   if (isLoading) {
     return (
       <div className="p-6 md:p-8 flex items-center justify-center min-h-screen">
-        <p className="text-muted-foreground">Cargando SLAs...</p>
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
       </div>
     )
   }
@@ -135,6 +183,15 @@ export default function SLAPage() {
 
   return (
     <div className="p-6 md:p-8 space-y-6">
+      {/* React 19: Pending indicator */}
+      {isPending && (
+        <div className="fixed top-4 right-4 z-50">
+          <div className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-2 rounded-lg">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span className="text-sm">Guardando...</span>
+          </div>
+        </div>
+      )}
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
           <div>

@@ -1,10 +1,12 @@
 import { AuthScreen } from "@/components/auth/auth-screen"
+import { use } from "react"
 
 interface PageProps {
-  searchParams?: { auth?: string }
+  searchParams: Promise<{ auth?: string }>
 }
 
 export default function LoginPage({ searchParams }: PageProps) {
-  const initialMode = searchParams?.auth === "register" ? "register" : "login"
+  const params = use(searchParams)
+  const initialMode = params?.auth === "register" ? "register" : "login"
   return <AuthScreen initialMode={initialMode} />
 }

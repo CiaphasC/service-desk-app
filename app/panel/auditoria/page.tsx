@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 
 import { Clock, User, FileText, CheckCircle, AlertCircle, Grid3x3, List } from "lucide-react"
 
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks"
 import { fetchAuditLogs } from "@/lib/api/catalog"
 import type { AuditLogEntry } from "@/types/audit-log"
 import type { ApiAuditLog } from "@/types/api"

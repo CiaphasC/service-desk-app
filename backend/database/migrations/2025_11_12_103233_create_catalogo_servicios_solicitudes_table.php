@@ -26,12 +26,12 @@ return new class extends Migration
                 ->constrained('catalogo_servicios_plantillas_solicitud')
                 ->nullOnDelete();
             $table->string('code', 30)->unique();
-            $table->json('form_payload');
+            $table->text('form_payload')->comment('JSON formatted data');
             $table->enum('status', ['Pendiente', 'En Proceso', 'Resuelta', 'Cancelada'])->default('Pendiente');
             $table->timestamp('submitted_at')->useCurrent();
             $table->timestamp('redirected_at')->nullable();
-            $table->json('sla_snapshot')->nullable();
-            $table->json('service_snapshot')->nullable();
+            $table->text('sla_snapshot')->nullable()->comment('JSON formatted data');
+            $table->text('service_snapshot')->nullable()->comment('JSON formatted data');
             $table->timestamps();
 
             $table->index(['service_id', 'status']);

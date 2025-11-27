@@ -10,9 +10,11 @@ interface ServiceCardsProps {
   services: Service[]
   onEdit: (service: Service) => void
   onDelete: (id: number) => void
+  /** Si es false, oculta los botones de editar/eliminar (para usuarios no admin) */
+  showActions?: boolean
 }
 
-export function ServiceCards({ services, onEdit, onDelete }: ServiceCardsProps) {
+export function ServiceCards({ services, onEdit, onDelete, showActions = true }: ServiceCardsProps) {
   if (services.length === 0) {
     return (
       <Card className="border border-primary/20 bg-gradient-to-br from-card to-card/50 backdrop-blur-xl p-12">
@@ -79,26 +81,28 @@ export function ServiceCards({ services, onEdit, onDelete }: ServiceCardsProps) 
               </div>
             </div>
 
-            <div className="flex items-center gap-2 pt-4 border-t border-border/50">
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => onEdit(service)}
-                className="p-1.5 sm:p-2 text-muted-foreground hover:text-primary transition flex-1 flex items-center justify-center"
-                title="Editar"
-              >
-                <Edit2 className="w-4 h-4" />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => onDelete(service.id)}
-                className="p-1.5 sm:p-2 text-muted-foreground hover:text-destructive transition flex-1 flex items-center justify-center"
-                title="Eliminar"
-              >
-                <Trash2 className="w-4 h-4" />
-              </motion.button>
-            </div>
+            {showActions && (
+              <div className="flex items-center gap-2 pt-4 border-t border-border/50">
+                <motion.button
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => onEdit(service)}
+                  className="p-1.5 sm:p-2 text-muted-foreground hover:text-primary transition flex-1 flex items-center justify-center"
+                  title="Editar"
+                >
+                  <Edit2 className="w-4 h-4" />
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => onDelete(service.id)}
+                  className="p-1.5 sm:p-2 text-muted-foreground hover:text-destructive transition flex-1 flex items-center justify-center"
+                  title="Eliminar"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </motion.button>
+              </div>
+            )}
           </Card>
         </motion.div>
       ))}
